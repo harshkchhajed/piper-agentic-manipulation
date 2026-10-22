@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>piper_dashboard</name>
+  <version>0.1.0</version>
+  <description>Web dashboard for PiPER capture (ARPose / AR-CV), control (sim / real), recording, CSV replay and ITV.</description>
+  <maintainer email="harshchhajed302002@gmail.com">Harsh Chhajed</maintainer>
+  <license>MIT</license>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>piper_eval_msgs</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-aiohttp</exec_depend>
+  <exec_depend>piper_ik_to_controller</exec_depend>
+  <exec_depend>piper_teleop_bridge</exec_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

@@ -1,0 +1,1443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PiPER Mission Control</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/gridstack.min.css" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/gridstack-all.js"></script>
+<style>
+  body { background-color:#0f172a; color:#f8fafc; font-family:'Inter',sans-serif; min-width:1200px; }
+  .card { background:#1e293b; border:1px solid #334155; border-radius:0.75rem; padding:1rem; }
+  .card-title { font-size:.8rem; font-weight:600; color:#e2e8f0; text-transform:uppercase; letter-spacing:.08em; border-bottom:1px solid #334155; padding-bottom:.5rem; margin-bottom:.75rem; display:flex; align-items:center; gap:.4rem; }
+  .btn { background:#334155; border:1px solid #475569; border-radius:6px; font-size:.75rem; font-weight:600; padding:.45rem .8rem; display:inline-flex; align-items:center; justify-content:center; gap:.35rem; transition:all .15s; white-space:nowrap; }
+  .btn:hover:not(:disabled) { background:#475569; }
+  .btn:disabled { opacity:.4; cursor:not-allowed; }
+  .btn .material-symbols-outlined { font-size:16px; }
+  .btn-primary { background:#3b82f6; border-color:#60a5fa; } .btn-primary:hover:not(:disabled) { background:#2563eb; }
+  .btn-success { background:#047857; border-color:#10b981; } .btn-success:hover:not(:disabled) { background:#065f46; }
+  .btn-danger { background:#7f1d1d; border-color:#ef4444; color:#fecaca; } .btn-danger:hover:not(:disabled) { background:#991b1b; }
+  .hazard-bg { background: repeating-linear-gradient(45deg,#b91c1c,#b91c1c 10px,#991b1b 10px,#991b1b 20px); }
+  .seg { display:flex; background:#0f172a; border:1px solid #334155; border-radius:8px; padding:3px; gap:3px; }
+  .seg button { flex:1; font-size:.72rem; font-weight:600; padding:.4rem .5rem; border-radius:6px; color:#94a3b8; }
+  .seg button.active { background:#3b82f6; color:white; }
+  .seg button:disabled { opacity:.4; cursor:not-allowed; }
+  .inp { background:#0f172a; border:1px solid #475569; border-radius:6px; font-size:.8rem; padding:.4rem .55rem; color:#f8fafc; outline:none; width:100%; }
+  .inp:focus { border-color:#3b82f6; }
+  .lbl { font-size:.65rem; color:#94a3b8; text-transform:uppercase; letter-spacing:.06em; margin-bottom:.2rem; display:block; }
+  .pill { font-size:.65rem; font-weight:600; padding:.15rem .5rem; border-radius:999px; border:1px solid; display:inline-flex; align-items:center; gap:.3rem; }
+  .pill-on { color:#6ee7b7; border-color:#10b981; background:rgba(16,185,129,.12); }
+  .pill-off { color:#94a3b8; border-color:#475569; background:rgba(71,85,105,.2); }
+  .pill-warn { color:#fcd34d; border-color:#f59e0b; background:rgba(245,158,11,.12); }
+  .pill-err { color:#fca5a5; border-color:#ef4444; background:rgba(239,68,68,.12); }
+  .dot { width:.55rem; height:.55rem; border-radius:999px; background:#64748b; display:inline-block; }
+  .dot.on { background:#10b981; box-shadow:0 0 8px #10b981; }
+  .dot.warn { background:#f59e0b; box-shadow:0 0 8px #f59e0b; animation:pulse 1.2s infinite; }
+  .dot.err { background:#ef4444; box-shadow:0 0 8px #ef4444; }
+  @keyframes pulse { 50% { opacity:.4; } }
+  .tile { background:#0f172a; border:1px solid #334155; border-radius:8px; padding:.5rem .6rem; }
+  .tile .v { font-size:1.15rem; font-weight:800; font-family:ui-monospace,monospace; }
+  .tile .k { font-size:.6rem; color:#94a3b8; text-transform:uppercase; letter-spacing:.06em; }
+  .mono { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+  .key { background:#0f172a; border:1px solid #475569; border-bottom-width:3px; border-radius:6px; font-size:.68rem; font-weight:600; padding:.35rem .4rem; }
+  .key:hover { border-color:#3b82f6; }
+  .key kbd { color:#38bdf8; font-family:ui-monospace,monospace; margin-right:.25rem; }
+  ::-webkit-scrollbar { width:6px; height:6px; } ::-webkit-scrollbar-thumb { background:#475569; border-radius:3px; }
+  .bar { height:6px; background:#0f172a; border-radius:3px; overflow:hidden; } .bar > div { height:100%; background:#3b82f6; transition:width .2s; }
+
+  /* ---- panels / grid ---- */
+  .grid-stack-item-content { overflow:hidden !important; }
+  .panel { height:100%; display:flex; flex-direction:column; background:#1e293b; border:1px solid #334155; border-radius:.75rem; overflow:hidden; box-shadow:0 10px 20px -8px rgba(0,0,0,.4); }
+  .panel-head { display:flex; align-items:center; gap:.4rem; padding:.4rem .7rem; border-bottom:1px solid #334155; font-size:.7rem; font-weight:600; text-transform:uppercase; letter-spacing:.08em; color:#e2e8f0; flex:none; user-select:none; }
+  .panel-head .material-symbols-outlined { font-size:17px; color:#38bdf8; }
+  .panel-body { flex:1; min-height:0; overflow:auto; padding:.7rem; container: pb / size; }
+  /* Adaptive content: every panel body is a size container, so everything below reacts live to the panel's
+     own width AND height (drag a panel's corner and watch). Nothing that carries data is ever hidden. */
+  .pfill { min-height:100%; display:flex; flex-direction:column; gap:.75rem; }   /* column that stretches into spare height */
+  .grow { flex:1 1 auto; min-height:var(--minh, 4rem); }                         /* list / chart / log that takes the spare height */
+  .fit { display:grid; gap:.4rem; grid-template-columns:repeat(auto-fit, minmax(var(--min, 5rem), 1fr)); }   /* as many columns as fit */
+  .split { display:grid; gap:.75rem; grid-template-columns:minmax(0,1fr); align-content:start; }
+  .split > * { min-width:0; display:flex; flex-direction:column; gap:.75rem; }
+  .btnrow { display:flex; flex-wrap:wrap; gap:.5rem; } .btnrow > .btn { flex:1 1 7rem; min-width:0; }
+  .fv { font-size:clamp(.72rem, 2.4cqi + .3rem, 1.3rem); line-height:1.2; }       /* value text scales with the panel */
+  .tile .v { font-size:clamp(.8rem, 3cqi + .4rem, 1.45rem); }
+  .tile .k { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .scrollx { overflow-x:auto; }
+  @container pb (min-width: 34rem) { .split { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+  @container pb (min-width: 58rem) { .split.s3 { grid-template-columns:repeat(3, minmax(0,1fr)); } }
+  @container pb (max-width: 16rem) { .lbl-w { display:none; } .btn { padding-inline:.45rem; } .seg button { padding-inline:.25rem; font-size:.65rem; } }
+  @container pb (max-width: 24rem) { .opt-w { display:none !important; } }
+  @container pb (max-height: 14rem) { .opt-h { display:none !important; } }
+  @container pb (max-height: 9rem) { .opt-h2 { display:none !important; } }
+  .panel-body.flush { padding:0; overflow:hidden; position:relative; }
+  .edit-only { display:none !important; }
+  body.editing .edit-only { display:inline-flex !important; }
+  body.editing .panel { outline:2px dashed #3b82f6; outline-offset:-2px; }
+  body.editing .panel-head { cursor:move; background:rgba(59,130,246,.12); }
+  body.editing .panel-body { pointer-events:none; opacity:.85; }
+  .grid-stack-placeholder > .placeholder-content { background:rgba(59,130,246,.12) !important; border:2px dashed #3b82f6; border-radius:.75rem; }
+  .chip { font-size:.72rem; font-weight:600; padding:.3rem .65rem; border-radius:999px; border:1px solid #475569; color:#cbd5e1; background:#0f172a; display:inline-flex; align-items:center; gap:.3rem; }
+  .chip .material-symbols-outlined { font-size:15px; }
+  .chip.on { border-color:#3b82f6; background:rgba(59,130,246,.18); color:#bfdbfe; }
+  .chip:hover { border-color:#60a5fa; }
+  .info-btn { margin-left:auto; color:#64748b; display:inline-flex; cursor:help; }
+  .info-btn:hover { color:#38bdf8; }
+  .info-btn .material-symbols-outlined { font-size:16px !important; color:inherit !important; }
+  body.editing .info-btn { display:none; }
+  #tip { position:fixed; z-index:60; max-width:340px; background:#0b1220; border:1px solid #3b82f6; border-radius:10px; padding:.7rem .8rem;
+         font-size:.74rem; line-height:1.45; color:#cbd5e1; box-shadow:0 20px 40px -10px rgba(0,0,0,.6); pointer-events:none; text-transform:none; letter-spacing:normal; font-weight:400; }
+  #tip b { color:#e2e8f0; } #tip .t { color:#38bdf8; font-weight:700; font-size:.8rem; margin-bottom:.35rem; display:block; }
+  #tip .s { color:#94a3b8; text-transform:uppercase; font-size:.6rem; letter-spacing:.08em; font-weight:700; display:block; margin-top:.45rem; }
+  .css-grid { display:grid; grid-template-columns:repeat(12, minmax(0,1fr)); gap:8px; }
+  .css-grid > .grid-stack-item { display:flex; min-height:0; }       /* fallback: give panels a definite height */
+  .css-grid .grid-stack-item-content { flex:1; min-width:0; min-height:0; }
+</style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+<!-- Header: global status + controls that must always be reachable (not removable) -->
+<header class="bg-slate-900 border-b border-slate-700 px-4 py-2 shadow-lg flex flex-wrap items-center justify-between gap-x-4 gap-y-2 flex-none">
+  <div class="flex items-center gap-3 min-w-0 overflow-hidden">
+    <div class="flex-none">
+      <h1 class="text-xl font-bold text-cyan-400 leading-tight">PiPER Mission Control</h1>
+      <div class="text-[10px] text-slate-400 uppercase tracking-widest">Control a robot arm with your hand · record · replay · measure</div>
+    </div>
+    <span id="robotBadge" class="pill pill-off">ROBOT OFFLINE</span>
+    <span id="captureBadge" class="pill pill-off">NO CAPTURE</span>
+    <span id="recBadge" class="pill pill-err hidden"><span class="dot err" style="animation:pulse 1s infinite"></span>REC</span>
+    <span id="replayBadge" class="pill pill-warn hidden">REPLAY</span>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <button id="homeBtn" class="btn !px-2.5 !py-1 flex-none" onclick="homeClick()" data-tip="home" disabled><span class="material-symbols-outlined">home</span><span id="homeLbl">Home pose</span></button>
+    <label class="flex items-center gap-1.5 text-[11px] text-slate-400 flex-none" data-tip="participant">
+      <span class="uppercase tracking-wider font-semibold">Participant</span>
+      <input id="userId" class="inp mono !w-20 !py-1 flex-none" placeholder="U8">
+    </label>
+    <button class="btn !px-2 !py-1 flex-none" onclick="refreshFiles()" title="Reload this participant's recordings, uploads and replay results"><span class="material-symbols-outlined">refresh</span></button>
+    <span class="w-px h-6 bg-slate-700 mx-1"></span>
+    <button id="tcBtn" class="btn !py-1 flex-none" onclick="toggleTimecode()" title="Show a millisecond clock in the corner of the page. Screen recordings then carry a readable timestamp in every frame, for syncing with the webcam and the robot data."><span class="material-symbols-outlined">schedule</span><span class="hidden xl:inline">Timecode</span></button>
+    <button class="btn !py-1 flex-none" onclick="syncMark()" title="SYNC: flash the screen and log the exact time. Press it once at the start of a recording."><span class="material-symbols-outlined">flash_on</span><span class="hidden xl:inline">SYNC</span></button>
+    <button class="btn !py-1 flex-none" onclick="openGuide()" title="How to use this dashboard, in plain language"><span class="material-symbols-outlined">help</span>Guide</button>
+    <select id="layoutSel" class="inp !w-44 !py-1 text-xs" title="Dashboard layout" onchange="onLayoutSelect()"></select>
+    <button id="customizeBtn" class="btn !py-1" onclick="enterEdit()"><span class="material-symbols-outlined">dashboard_customize</span>Customize</button>
+    <span class="w-px h-6 bg-slate-700 mx-1"></span>
+    <span class="text-[11px] text-slate-400 mono hidden 2xl:inline" id="hostLbl"></span>
+    <span class="flex items-center gap-2 text-xs text-slate-300"><span id="connDot" class="dot warn"></span><span id="connLbl">Connecting…</span></span>
+    <button class="btn hazard-bg border-red-400 text-white px-4" onclick="confirmStopAll()" title="Stops every program this dashboard started (capture and robot stack). It is NOT the physical emergency stop on the arm."><span class="material-symbols-outlined">power_settings_new</span>STOP ALL</button>
+  </div>
+</header>
+
+<div id="staleBanner" class="hidden bg-amber-900/60 border-b border-amber-600 px-4 py-2 text-xs text-amber-100 flex items-center justify-between flex-none">
+  <span><b>Stale Gazebo processes detected</b> (started outside the dashboard). A new sim launch will collide with them: <span id="staleList" class="mono"></span></span>
+  <button class="btn" onclick="if(confirm('Kill all gzserver/gzclient processes on this PC?')) send({cmd:'kill_stale'})">Kill stale Gazebo</button>
+</div>
+
+<div id="realBanner" class="hidden bg-red-900/70 border-b border-red-500 px-4 py-1.5 text-xs text-red-100 flex items-center gap-2 flex-none">
+  <span class="material-symbols-outlined text-[18px]">warning</span>
+  <span><b>The REAL robot arm is switched on.</b> Keep the emergency stop within reach and the area around the arm clear. Move your hand slowly.</span>
+</div>
+<div id="coach" class="flex-none bg-sky-950/60 border-b border-sky-800 px-4 py-1.5 text-xs text-sky-100 flex items-center gap-2">
+  <span class="material-symbols-outlined text-[18px] text-sky-300">tips_and_updates</span>
+  <span id="coachTxt"></span>
+  <button class="ml-auto btn !py-0.5 !text-[11px] flex-none" onclick="openGuide()">Open guide</button>
+</div>
+
+<!-- Customize toolbar -->
+<div id="editBar" class="hidden flex-none bg-blue-950/60 border-b border-blue-700 px-4 py-2 flex flex-col gap-2">
+  <div class="flex items-start gap-3">
+    <span class="text-xs font-semibold text-blue-200 flex items-center gap-1 flex-none pt-1"><span class="material-symbols-outlined text-[18px]">dashboard_customize</span>Panels</span>
+    <div id="catalog" class="flex flex-wrap gap-1.5 flex-1 min-w-0"></div>
+  </div>
+  <div class="flex items-center gap-3 flex-wrap">
+    <span class="text-[10px] text-blue-200/70 flex-none">drag by the title · resize from the corner</span>
+    <span class="flex-1"></span>
+    <button class="btn flex-none" onclick="resetToDefault()" title="Load the default arrangement into the editor (nothing is saved until you press Save)"><span class="material-symbols-outlined">restart_alt</span>Reset to default</button>
+    <span class="w-px h-6 bg-blue-700 flex-none"></span>
+    <label class="flex items-center gap-1.5 text-[11px] text-blue-200 flex-none" title="Keep the name to update this layout. Type a new name to save a separate copy and leave the original untouched.">
+      <span class="uppercase tracking-wider font-semibold">Layout name</span>
+      <input id="layoutName" class="inp !w-44 !py-1 text-xs" maxlength="64" placeholder="My layout" oninput="updateSaveLabel()" onkeydown="if(event.key==='Enter') saveLayout()">
+    </label>
+    <button id="layoutDelBtn" class="btn flex-none hidden" onclick="deleteLayout()" title="Delete the saved layout with this name"><span class="material-symbols-outlined">delete</span>Delete</button>
+    <button class="btn flex-none" onclick="cancelEdit()"><span class="material-symbols-outlined">close</span>Cancel</button>
+    <button class="btn btn-primary flex-none" onclick="saveLayout()"><span class="material-symbols-outlined">save</span><span id="saveLbl">Save layout</span></button>
+  </div>
+</div>
+
+<main id="gridHost" class="flex-1 min-h-0 overflow-y-auto p-2">
+  <div id="grid" class="grid-stack"></div>
+</main>
+
+<div id="tip" class="hidden"></div>
+<div id="syncClock" class="hidden fixed top-1 right-1 z-[60] mono text-sm font-bold bg-black/85 text-lime-300 border border-lime-500/60 rounded px-2 py-0.5 pointer-events-none"></div>
+<div id="syncFlash" class="hidden fixed inset-0 z-[70] pointer-events-none flex items-center justify-center" style="background:rgba(255,255,255,.92)">
+  <div class="text-center text-slate-900"><div class="text-7xl font-black tracking-widest">SYNC <span id="syncN"></span></div><div id="syncT" class="mono text-3xl font-bold mt-2"></div></div>
+</div>
+<div id="toasts" class="fixed bottom-4 right-4 flex flex-col gap-2 z-50 max-w-md"></div>
+
+<!-- Log pop-up (used when the Logs panel is not on the layout) -->
+<div id="logModal" class="hidden fixed inset-0 z-40 bg-black/60 flex items-center justify-center" onclick="if(event.target===this) closeLogModal()">
+  <div class="bg-slate-900 border border-slate-700 rounded-xl w-[70vw] h-[70vh] flex flex-col shadow-2xl">
+    <div class="flex items-center gap-2 px-4 py-2 border-b border-slate-700 text-xs font-semibold uppercase tracking-wider">
+      <span class="material-symbols-outlined text-cyan-400 text-[18px]">terminal</span><span id="logModalTitle">Log</span>
+      <button class="btn ml-auto !py-1" onclick="closeLogModal()"><span class="material-symbols-outlined">close</span></button>
+    </div>
+    <pre id="logModalPre" class="flex-1 m-3 bg-[#0a0a0a] rounded-lg border border-slate-700 p-2 text-[10px] mono text-slate-300 overflow-auto whitespace-pre-wrap"></pre>
+  </div>
+</div>
+
+<!-- Guide: plain-language walkthrough with live progress -->
+<div id="guideModal" class="hidden fixed inset-0 z-40 bg-black/60 flex items-center justify-center" onclick="if(event.target===this) closeGuide()">
+  <div class="bg-slate-900 border border-slate-700 rounded-xl w-[min(760px,94vw)] max-h-[88vh] flex flex-col shadow-2xl">
+    <div class="flex items-center gap-2 px-4 py-2 border-b border-slate-700 text-xs font-semibold uppercase tracking-wider">
+      <span class="material-symbols-outlined text-cyan-400 text-[18px]">help</span>Getting started
+      <button class="btn ml-auto !py-1" onclick="closeGuide()"><span class="material-symbols-outlined">close</span>Close</button>
+    </div>
+    <div class="overflow-y-auto p-4 text-sm text-slate-200 flex flex-col gap-4">
+      <p class="text-slate-300">This page lets you move a robot arm with your hand, record what you did, replay it, and measure how repeatable the robot is. You do not need to know robotics: follow the four steps. Each step gets a tick when it is done.</p>
+      <ol id="guideSteps" class="flex flex-col gap-2"></ol>
+      <div class="rounded-lg border border-amber-600/60 bg-amber-950/40 p-3 text-xs text-amber-100">
+        <b>Safety.</b> Practise in <b>Simulation</b> first: it is a virtual robot on the screen and cannot hurt anyone. Before you use the <b>Real PiPER</b>: keep the emergency-stop button within reach, keep people and objects out of the arm's reach, and move your hand slowly. <b>STOP ALL</b> (top right) shuts down this dashboard's programs, but it is not the arm's own emergency stop.
+      </div>
+      <div>
+        <div class="uppercase tracking-wider text-[11px] font-semibold text-slate-400 mb-1">What do these words mean?</div>
+        <dl id="guideGlossary" class="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 text-xs"></dl>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= Panel templates (body content only) ================= -->
+<template id="tpl-capture">
+  <div class="split">
+    <div>
+      <div class="seg" id="srcSeg">
+        <button data-src="arpose" class="active" onclick="pickSource('arpose')">ARPose App</button>
+        <button data-src="arcv" onclick="pickSource('arcv')">AR-CV <span class="opt-w">(L515 + IMU)</span></button>
+      </div>
+      <div id="engineRow" class="hidden">
+        <span class="lbl">AR-CV engine</span>
+        <select id="engineSel" class="inp" onchange="lsSet('piper_engine', this.value)">
+          <option value="fast">Low-latency (GPU hand tracking + gate)</option>
+          <option value="orig">Original behaviour (CPU, legacy loop)</option>
+        </select>
+      </div>
+      <div class="btnrow">
+        <button id="capStart" class="btn btn-success" onclick="startCapture()" title="Start capture"><span class="material-symbols-outlined">play_arrow</span><span class="lbl-w">Start capture</span></button>
+        <button id="capStop" class="btn btn-danger" onclick="send({cmd:'capture_stop'})" title="Stop capture"><span class="material-symbols-outlined">stop</span><span class="lbl-w">Stop</span></button>
+      </div>
+      <div id="arposeHelp" class="opt-h text-xs text-slate-300 bg-slate-900 rounded-lg p-3 border border-slate-700 leading-relaxed">
+        In the ARPose app settings set the server to<br>
+        <span class="mono text-cyan-300 break-all" id="arposeUrl">ws://…:8765</span><br>
+        then hold the clutch to stream poses.
+      </div>
+    </div>
+    <div>
+      <div class="fit" style="--min:6.5rem">
+        <div class="tile"><div class="k">Raw pose rate</div><div class="v"><span id="rateRaw">0</span><span class="text-xs text-slate-400"> Hz</span></div></div>
+        <div class="tile"><div class="k">Filtered rate</div><div class="v"><span id="rateFilt">0</span><span class="text-xs text-slate-400"> Hz</span></div></div>
+      </div>
+      <div class="tile" id="gripTile"><div class="k flex justify-between gap-2"><span class="truncate min-w-0" title="Gripper command (app slider)">Gripper command (app slider)</span><span id="gripTxt" class="mono normal-case flex-none">—</span></div>
+        <div class="bar mt-1.5"><div id="gripBar" style="width:0%;background:#10b981"></div></div></div>
+      <div id="arcvKeys" class="hidden">
+        <span class="lbl">AR-CV controls</span>
+        <div class="fit" style="--min:7rem">
+          <button class="key" onclick="arcvKey('c')"><kbd>c</kbd>Tare IMU</button>
+          <button class="key" onclick="arcvKey('w')"><kbd>w</kbd>Precision mode</button>
+          <button class="key" onclick="arcvKey('h')"><kbd>h</kbd>Swap hand</button>
+          <button class="key" onclick="arcvKey('f')"><kbd>f</kbd>Euro / EMA filter</button>
+          <button class="key" onclick="arcvKey('a')"><kbd>a</kbd>Autopilot</button>
+          <button class="key" onclick="arcvKey('t')"><kbd>t</kbd>Orientation test</button>
+        </div>
+        <span class="lbl mt-2">Reference shape</span>
+        <div class="fit" style="--min:4.5rem">
+          <button class="key" onclick="arcvKey('1')"><kbd>1</kbd>Square</button>
+          <button class="key" onclick="arcvKey('2')"><kbd>2</kbd>Circle</button>
+          <button class="key" onclick="arcvKey('3')"><kbd>3</kbd>S</button>
+          <button class="key" onclick="arcvKey('4')"><kbd>4</kbd>Triangle</button>
+          <button class="key" onclick="arcvKey('5')"><kbd>5</kbd>H-Rect</button>
+          <button class="key" onclick="arcvKey('6')"><kbd>6</kbd>Rect</button>
+          <button class="key" onclick="arcvKey('0')"><kbd>0</kbd>Reset shape</button>
+        </div>
+        <div class="opt-h text-[10px] text-slate-500 mt-2">Hold your hand in the on-screen box for 3 s to set the origin.</div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="tpl-camera">
+  <div class="absolute inset-0 bg-slate-950 flex items-center justify-center">
+    <img id="videoImg" class="max-w-full max-h-full hidden" alt="AR-CV feed">
+    <div id="videoPlaceholder" class="text-center text-slate-500 px-6">
+      <span class="material-symbols-outlined text-5xl">videocam_off</span>
+      <div id="videoMsg" class="text-sm mt-2">Start AR-CV capture to see the L515 feed.</div>
+    </div>
+    <div id="videoStats" class="opt-w absolute top-2 right-2 text-[10px] mono text-slate-400 bg-black/60 rounded px-2 py-0.5"></div>
+  </div>
+</template>
+
+<template id="tpl-webcam">
+  <div class="absolute inset-0 bg-slate-950 flex items-center justify-center">
+    <img id="webcamImg" class="max-w-full max-h-full hidden" alt="Logitech webcam">
+    <div id="webcamMsg" class="text-center text-slate-500 px-6">
+      <span class="material-symbols-outlined text-5xl">photo_camera</span>
+      <div class="text-sm mt-2">Waiting for the webcam stream…</div>
+      <div class="opt-h text-[11px] mt-1">Start the recorder: <span class="mono text-cyan-300">ros2 run piper_agentic sync_record.py --out DIR</span> (it shares the camera with this panel).</div>
+    </div>
+  </div>
+</template>
+
+<template id="tpl-robot3d">
+  <div id="robot3d" class="absolute inset-0 bg-slate-950"></div>
+  <div class="opt-w absolute bottom-2 left-2 z-10 text-[10px] mono bg-black/60 rounded px-2 py-1 text-slate-300 pointer-events-none">
+    <span id="robotSrc">loading model…</span> ·
+    <span class="text-rose-400">●</span> target <span class="text-amber-300">●</span> filtered <span class="text-cyan-300">━</span> EE path
+  </div>
+  <div class="absolute top-2 left-2 z-10 seg !p-0.5" title="Camera view presets">
+    <button class="!py-0.5 !px-2 !text-[10px]" data-view3d="iso" onclick="window.robotView && window.robotView.setView('iso')">Iso</button>
+    <button class="!py-0.5 !px-2 !text-[10px]" data-view3d="front" onclick="window.robotView && window.robotView.setView('front')" title="From in front of the robot (+x), looking at the base">Front</button>
+    <button class="!py-0.5 !px-2 !text-[10px]" data-view3d="side" onclick="window.robotView && window.robotView.setView('side')" title="From the robot's right side (-y)">Side</button>
+    <button class="!py-0.5 !px-2 !text-[10px]" data-view3d="top" onclick="window.robotView && window.robotView.setView('top')" title="Looking straight down">Top</button>
+  </div>
+  <button class="absolute top-2 right-2 z-10 btn !py-0.5 !px-2 !text-[10px]" onclick="window.robotView && window.robotView.clearTrail()" title="Clear the end-effector trail">clear path</button>
+  <div id="lat3d" class="opt-w absolute top-9 right-2 z-10 text-[10px] mono bg-black/60 rounded px-2 py-1 text-slate-400 cursor-help" title="">latency —</div>
+</template>
+
+<template id="tpl-pose_chart">
+  <div class="h-full flex flex-col">
+    <div class="opt-h2 text-[10px] text-slate-400 mb-1">dashed = target (raw) · solid = actual (TF) · last 20 s · <span class="text-rose-400">x</span> <span class="text-emerald-400">y</span> <span class="text-sky-400">z</span></div>
+    <div class="flex-1 min-h-0 min-w-0 relative overflow-hidden"><canvas id="poseChart" class="absolute left-0 top-0"></canvas></div>
+  </div>
+</template>
+
+<template id="tpl-robot">
+  <div class="pfill">
+    <div class="seg" id="modeSeg">
+      <button data-mode="sim" class="active" onclick="pickMode('sim')">Simulation <span class="opt-w">(Gazebo)</span></button>
+      <button data-mode="real" onclick="pickMode('real')">Real PiPER <span class="opt-w">(CAN)</span></button>
+    </div>
+    <div class="btnrow">
+      <button id="stackStart" class="btn btn-success" onclick="send({cmd:'stack_start', mode:ui.mode})" title="Start the robot stack"><span class="material-symbols-outlined">rocket_launch</span><span id="stackStartLbl" class="lbl-w">Start SIM stack</span></button>
+      <button id="stackStop" class="btn btn-danger" onclick="send({cmd:'stack_stop'})" title="Stop the robot stack"><span class="material-symbols-outlined">stop_circle</span><span class="lbl-w">Stop stack</span></button>
+    </div>
+    <div id="pipeWarn" class="hidden text-xs bg-red-950/70 border border-red-600 text-red-200 rounded-lg p-2"></div>
+    <div id="canRow" class="hidden text-xs bg-slate-900 rounded-lg p-2.5 border border-slate-700">
+      <div class="flex items-center justify-between"><span>CAN interface <span class="mono">can0</span></span><span id="canPill" class="pill pill-off">?</span></div>
+      <div id="canHelp" class="text-[11px] text-slate-400 mt-1.5 hidden">Activate in a terminal (needs sudo):<br><span class="mono text-cyan-300">bash ~/piper_agentic_ws/can_activate.sh can0 1000000</span></div>
+    </div>
+    <div class="opt-h text-[11px] text-slate-400 leading-snug">Starts the robot (Gazebo or the CAN driver), then the pose filter, IK and gripper teleop. Commands flow <span class="mono">/target_pose_raw → filter → /target_pose → IK</span>.</div>
+  </div>
+</template>
+
+<template id="tpl-processes">
+  <div class="pfill">
+    <div id="svcList" class="fit" style="--min:9rem"></div>
+    <div class="opt-h text-[10px] text-slate-500">Click a process to see its log.</div>
+  </div>
+</template>
+
+<template id="tpl-joints">
+  <div class="split">
+    <div>
+      <div><span class="lbl">Joints (deg) · <span id="jointSrc" class="normal-case"></span></span>
+        <div class="fit" style="--min:3.6rem" id="jointTiles"></div></div>
+      <div><span class="lbl">End-effector position (m)</span>
+        <div class="fit" style="--min:4.2rem" id="eeTiles"></div></div>
+    </div>
+    <div>
+      <div><span class="lbl block" data-tip="eeori">Orientation of the last link (gripper) · deg</span>
+        <div class="fit" style="--min:4.2rem" id="eeRpyTiles"></div></div>
+      <div class="fit" style="--min:3.4rem" id="eeQuatTiles"></div>
+    </div>
+  </div>
+</template>
+
+<template id="tpl-record">
+  <div class="pfill">
+    <div class="fit" style="--min:9rem; gap:.75rem">
+      <div><span class="lbl">File prefix</span><input id="recPrefix" class="inp mono" value="human"></div>
+      <div><span class="lbl">Next file</span><div class="text-xs mono text-slate-300 pt-2 truncate" id="recNext">human_N.csv</div></div>
+    </div>
+    <div class="btnrow">
+      <button id="recStart" class="btn btn-danger" onclick="startRec()" title="Start recording"><span class="material-symbols-outlined">fiber_manual_record</span><span class="lbl-w">Start recording</span></button>
+      <button id="recStop" class="btn" onclick="send({cmd:'rec_stop'})" title="Stop and save"><span class="material-symbols-outlined">stop</span><span class="lbl-w">Stop &amp; save</span></button>
+    </div>
+    <div class="fit" style="--min:5.5rem">
+      <div class="tile"><div class="k">Elapsed</div><div class="v" id="recElapsed">0.0s</div></div>
+      <div class="tile"><div class="k">Samples</div><div class="v" id="recSamples">0</div></div>
+      <div class="tile"><div class="k">EE TF</div><div class="v text-sm pt-1" id="recTf">—</div></div>
+    </div>
+    <div class="opt-h text-[10px] text-slate-500 mono truncate" id="userDir"></div>
+  </div>
+</template>
+
+<template id="tpl-replay">
+  <div class="split">
+    <div>
+      <div class="flex flex-col grow" style="--minh:6rem; min-height:6rem"><span class="lbl">Trajectory</span>
+        <select id="fileSel" class="inp mono flex-1 min-h-0" size="4" style="height:auto"></select></div>
+      <label class="btn w-full cursor-pointer" title="Upload a trajectory CSV"><span class="material-symbols-outlined">upload_file</span><span class="lbl-w">Upload CSV…</span>
+        <input type="file" accept=".csv" class="hidden" onchange="uploadCsv(this)"></label>
+    </div>
+    <div>
+      <div class="fit" style="--min:5.5rem; gap:.75rem">
+        <div><span class="lbl">Repeat</span><input id="repCount" type="number" min="1" max="50" value="5" class="inp mono"></div>
+        <div><span class="lbl">Pause (s)</span><input id="repInterval" type="number" min="0" step="0.5" value="5" class="inp mono"></div>
+        <div><span class="lbl">Settle (s)</span><input id="repSettle" type="number" min="1" step="0.5" value="5" class="inp mono"></div>
+      </div>
+      <div class="btnrow">
+        <button id="repStart" class="btn btn-primary" onclick="startReplay()"><span class="material-symbols-outlined">play_circle</span><span class="lbl-w">Start on&nbsp;</span><span id="repTarget">SIM</span></button>
+        <button id="repStop" class="btn btn-danger" onclick="send({cmd:'replay_stop'})" title="Stop replay"><span class="material-symbols-outlined">stop</span><span class="lbl-w">Stop</span></button>
+      </div>
+      <div class="text-xs">
+        <div class="flex justify-between mb-1"><span id="repPhase" class="text-slate-300">Idle</span><span id="repRun" class="mono text-slate-400"></span></div>
+        <div class="bar"><div id="repBar" style="width:0%"></div></div>
+        <div class="opt-h text-[10px] text-slate-500 mono mt-1 truncate" id="repOut"></div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="tpl-results">
+  <div class="pfill">
+    <div id="itvEmpty" class="text-xs text-slate-400">No results yet. Run a replay with ≥ 2 repetitions, or load a past batch below.</div>
+    <div id="itvBody" class="hidden">
+      <div class="split">
+        <div>
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span id="itvStatus" class="pill pill-off">—</span>
+            <span class="opt-w text-[10px] text-slate-500">time-aligned: same instant · time-free: same place on the path</span>
+          </div>
+          <div><span class="lbl">Time-aligned</span>
+            <div class="fit" style="--min:6rem">
+              <div class="tile"><div class="k">ITV mean</div><div class="v text-cyan-300" id="itvMean"></div></div>
+              <div class="tile"><div class="k">ITV p95</div><div class="v" id="itvP95"></div></div>
+              <div class="tile"><div class="k">RMSE mean</div><div class="v text-amber-300" id="rmseMean"></div></div>
+              <div class="tile"><div class="k">Orient. err</div><div class="v" id="oriTA"></div></div>
+            </div></div>
+          <div><span class="lbl">Time-free (spatial, 6D)</span>
+            <div class="fit" style="--min:6rem">
+              <div class="tile"><div class="k">ITV mean</div><div class="v text-emerald-300" id="itvFreeMean"></div></div>
+              <div class="tile"><div class="k">ITV p95 · orient.</div><div class="v" id="itvFreeP95"></div></div>
+              <div class="tile"><div class="k">Path err mean</div><div class="v text-amber-300" id="pathErr"></div></div>
+              <div class="tile"><div class="k">Orient. err · lag</div><div class="v" id="oriTF"></div></div>
+            </div></div>
+        </div>
+        <div>
+          <div class="text-[10px] text-slate-400"><span class="text-cyan-300">━</span> time-aligned ITV <span class="text-emerald-300 ml-2">━</span> time-free ITV · x = target time (s)</div>
+          <div class="grow relative min-w-0 overflow-hidden" style="--minh:7rem; min-height:7rem"><canvas id="itvChart" class="absolute left-0 top-0"></canvas></div>
+          <div class="scrollx">
+            <table class="w-full text-xs mono">
+              <thead class="text-slate-400 text-left"><tr><th class="py-1">Run</th><th>Dur (s)</th><th title="time-aligned RMSE vs target">RMSE</th><th title="time-aligned max error">Max</th><th title="time-free: executed point to nearest target point (mean)">Path</th><th title="time-free orientation error (deg)">Ori°</th><th title="median time behind the target at matched points">Lag (ms)</th></tr></thead>
+              <tbody id="runTable"></tbody>
+            </table>
+          </div>
+          <div class="opt-h text-[10px] text-slate-500 mono break-all" id="itvDir"></div>
+        </div>
+      </div>
+    </div>
+    <div><span class="lbl">Past replay batches</span>
+      <div id="batchList" class="flex flex-col gap-1 text-xs mono"></div></div>
+  </div>
+</template>
+
+<template id="tpl-logs">
+  <div class="h-full flex flex-col gap-2">
+    <select id="logSel" class="inp mono" onchange="loadLogs(this.value)"></select>
+    <pre id="logPre" class="flex-1 min-h-0 bg-[#0a0a0a] rounded-lg border border-slate-700 p-2 text-[10px] mono text-slate-300 overflow-auto whitespace-pre-wrap"></pre>
+  </div>
+</template>
+
+<script>
+// ======================= core =======================
+const SVC_LABELS = { sim:'Gazebo sim', real:'PiPER CAN driver', ik:'Filter + IK', arpose:'ARPose bridge', arcv_cam:'AR-CV camera', arcv_bridge:'AR-CV bridge' };
+const ui = { source:'arpose', mode:'sim', state:null, files:[], filesMsg:null, logSvc:'sim', badPoses:0, lastItv:null };
+const $ = id => document.getElementById(id);
+let ws = null;
+
+function lsGet(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
+$('userId').value = lsGet('piper_user', 'U0');
+$('userId').addEventListener('change', () => { lsSet('piper_user', user()); refreshFiles(); });
+const user = () => $('userId').value.trim();
+
+function connect() {
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen = () => { setConn('on', 'Backend connected'); refreshFiles(); loadLogs(); };
+  ws.onclose = () => { setConn('err', 'Backend offline — retrying'); setTimeout(connect, 2000); };
+  ws.onmessage = ev => {
+    let m; try { m = JSON.parse(ev.data); } catch { return; }
+    if (m.type === 'state') render(m);
+    else if (m.type === 'log') onLog(m);
+    else if (m.type === 'logs') { if (m.service === ui.logSvc) { logLines.length = 0; logLines.push(...m.lines); logDirty = true; } }
+    else if (m.type === 'sync') onSyncMark(m);
+    else if (m.type === 'toast') { toast(m.msg, m.level); if (/saved|Saved/.test(m.msg)) refreshFiles(); }
+    else if (m.type === 'files') { ui.filesMsg = m; renderFiles(); }
+    else if (m.type === 'itv') onItv(m);
+    else if (m.type === 'itv_reset') onItvReset(m);
+    else if (m.type === 'pong' && window.robotView) window.robotView.pong(m);
+  };
+}
+function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); else toast('Backend not connected', 'error'); }
+function setConn(cls, txt) { $('connDot').className = 'dot ' + cls; $('connLbl').textContent = txt; }
+function toast(msg, level='info', ms) {
+  const colors = { ok:'border-emerald-500 bg-emerald-950/90', error:'border-red-500 bg-red-950/90', warn:'border-amber-500 bg-amber-950/90', info:'border-slate-500 bg-slate-800/95' };
+  const el = document.createElement('div');
+  el.className = `border-l-4 ${colors[level]||colors.info} rounded px-3 py-2 text-xs shadow-xl`;
+  el.textContent = msg;
+  $('toasts').appendChild(el);
+  setTimeout(() => el.remove(), ms || (level === 'error' ? 9000 : 4500));
+}
+function confirmStopAll() { if (confirm('Stop replay/recording and every process started by the dashboard (Gazebo, driver, IK, bridges, AR-CV)?')) send({cmd:'stop_all'}); }
+
+const _html = {};  // setHtml cache; cleared when panels (re)mount
+function setHtml(id, h) { const el = $(id); if (el && _html[id] !== h) { _html[id] = h; el.innerHTML = h; } }
+const setText = (id, t) => { const el = $(id); if (el) el.textContent = t; };
+const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const fmtUp = s => s < 60 ? `${s}s` : `${Math.floor(s/60)}m`;
+const deg = r => (r == null || isNaN(r)) ? '—' : (r * 180 / Math.PI).toFixed(1);
+
+// ======================= panel registry =======================
+// w/h in grid cells (12 columns). mount/unmount start and stop any work a panel does, so
+// panels that are not on the layout cost nothing (no 3D rendering, charts or video socket).
+const PANELS = {
+  robot3d:    { title:'3D robot view', icon:'view_in_ar', w:4, h:5, minW:2, minH:3, flush:true,
+                mount: el => window.robotView && window.robotView.mount($('robot3d')), unmount: () => window.robotView && window.robotView.unmount() },
+  camera:     { title:'Camera feed', icon:'videocam', w:4, h:5, minW:2, minH:3, flush:true, unmount: closeVideo },
+  webcam:     { title:'Webcam (Logitech)', icon:'photo_camera', w:4, h:5, minW:2, minH:3, flush:true, mount: startWebcamView, unmount: stopWebcamView },
+  capture:    { title:'Control input (phone / camera)', icon:'sensors', w:3, h:5, minW:2, minH:4, mount: () => { pickSource(ui.source); } },
+  pose_chart: { title:'Where it should be vs where it is', icon:'monitoring', w:7, h:3, minW:3, minH:2, mount: mountPoseChart, unmount: unmountPoseChart },
+  robot:      { title:'Robot (start / stop)', icon:'precision_manufacturing', w:3, h:4, minW:2, minH:3, mount: () => pickMode(ui.mode) },
+  processes:  { title:'Background programs', icon:'memory', w:4, h:2, minW:2, minH:2 },
+  joints:     { title:'Arm position (joints & gripper)', icon:'straighten', w:4, h:2, minW:2, minH:2 },
+  record:     { title:'Record', icon:'fiber_manual_record', w:5, h:3, minW:3, minH:3, mount: mountRecord },
+  replay:     { title:'Replay', icon:'replay', w:5, h:5, minW:3, minH:4, mount: renderFiles },
+  results:    { title:'Repeatability results (ITV)', icon:'analytics', w:5, h:4, minW:3, minH:3, mount: () => { renderFiles(); if (ui.lastItv) renderItv(ui.lastItv); }, unmount: () => { if (itvChart) { itvChart.destroy(); itvChart = null; } } },
+  logs:       { title:'Logs', icon:'terminal', w:5, h:4, minW:3, minH:2, mount: mountLogs },
+};
+// Hover help (ⓘ): what the panel does, why it is useful, how to use it
+const HELP = {
+  participant: ['Participant / user ID', 'Every recording, upload, replay and ITV result is stored per ID in <b>~/eval/piper/userstudy/&lt;ID&gt;/</b>.',
+    'Keeps each participant\'s data separate and easy to find.', 'Type the ID before recording or replaying (e.g. U8). The ↻ button reloads that participant\'s files.'],
+  robot3d: ['3D robot view', 'A live 3D model of the PiPER built from its URDF, moved by the real joint angles: Gazebo in simulation, the measured joints on the real arm.',
+    'See exactly what the arm is doing, and where it is being asked to go, without watching Gazebo or standing next to the robot.',
+    'Iso / Front / Side / Top jump to standard views; drag to orbit, scroll to zoom, right-drag to pan. <b>Red</b> = raw target, <b>amber</b> = filtered target, <b>cyan</b> = end-effector path. During a replay only the replayed runs are drawn (not the moves to the start point), and a new replay clears the old path. Top right: <b>latency</b> = how far behind the real arm the drawing is (hover for the breakdown), <b>model Δ</b> = drawn end-effector vs TF at the same joints. On the real arm without a gripper, the gripper is not drawn.'],
+  webcam: ['Webcam (Logitech)', 'A live view of the Logitech webcam, so the real robot and the dashboard can be recorded together in one screen recording (they are then in sync by construction, to within the camera delay of about 0.1 s).',
+    'Only one program can open the camera, so the recorder (piper_agentic sync_record.py) opens it, records it at full quality, and shares a small live copy with this panel.', 'Start the recorder, then add this panel from Customize. It reconnects by itself if the recorder restarts.'],
+  camera: ['Camera feed', 'The live L515 image from AR-CV with its hand-tracking overlay.',
+    'Check tracking quality (hand found, origin box, precision mode) while you teleoperate.', 'Select AR-CV in the Capture panel and press Start capture; the feed appears after the camera initialises (~10 s). ARPose has no video.'],
+  capture: ['Control input (phone / camera)', 'Starts and stops the input device that drives the arm: the ARPose phone app or AR-CV (L515 camera + IMU).',
+    'One click starts the right bridge; you see the pose rate and the gripper command it produces.',
+    'Pick the source, press Start capture. ARPose: point the app at the ws:// address shown and hold the clutch. AR-CV: pick the engine (Low-latency = GPU hand tracking with a hand-identity and jump gate, about 10 ms software latency; Original = the previous CPU behaviour, your rollback), then use the key buttons (tare IMU, precision mode, shapes, swap hand).'],
+  pose_chart: ['Where it should be vs where it is', 'x / y / z of the commanded target (dashed) against the actual end-effector (solid) over the last 20 s.',
+    'Shows tracking lag and error at a glance: the closer the lines, the better the arm follows.', 'Nothing to configure; it fills in while poses arrive and the robot stack runs.'],
+  robot: ['Robot (start / stop)', 'Starts or stops the robot stack: Gazebo simulation or the real PiPER over CAN, plus the pose filter, IK and gripper teleop.',
+    'The whole control pipeline in one button, with a warning if any part of it dies.', 'Choose Simulation or Real, press Start stack. Real needs the CAN interface up (the command is shown if it is not).'],
+  processes: ['Background programs', 'Every program the dashboard started, with its state and uptime.',
+    'Tells you immediately if something crashed; red means it exited with an error.', 'Click a process to read its log.'],
+  joints: ['Arm position (joints & gripper)', 'Joint angles (degrees) and the end-effector position (m), from the same source as the 3D robot.',
+    'Exact numbers for checking limits, poses and repeatability.', 'Read-only; it updates live while a robot stack runs.'],
+  record: ['Record', 'Records a teleoperation session: every target pose from the capture device plus the actual end-effector pose, in the ARBot / piper_evaluation CSV format.',
+    'Produces the human demonstrations (H1, H2, ...) that you can replay and evaluate later.', 'Start the robot stack and capture, set the file prefix, press Start recording, then Stop &amp; save. Files go to the participant folder.'],
+  replay: ['Replay', 'Replays a trajectory N times on the robot (sim or real) with its original timing, recording every run.',
+    'Turns one human demonstration into repeatable robot motion, the core of ARBot\'s evaluation.',
+    'Pick a recording, an upload, or a trajectory from the Dataset (&lt;workspace&gt;/Dataset), set repeats, pause and settle, press Start. Stop the capture first.'],
+  results: ['Repeatability results (ITV)', 'Inter-trial variability of the replay runs (how far apart the robot\'s runs are, in mm) and each run\'s error against the target, two ways. <b>Time-aligned</b> compares runs at the same instant, so robot lag counts as error. <b>Time-free</b> compares them at the same place on the path (position + orientation), ignoring when they got there; timing is reported separately as lag.',
+    'Quantifies repeatability, the key metric for using the robot as a ground-truth motion source; time-free isolates path accuracy from timing.', 'Updates live after every run from run 2 (LIVE badge), final when the batch ends; click a past batch to reload it.'],
+  eeori: ['End-effector orientation', 'Orientation of the last link (gripper_base, where the gripper mounts) in base_link: roll / pitch / yaw in degrees (fixed-axis XYZ) and the quaternion.',
+    'The quaternion is the reliable one: near the home pose the tool pitch is about 85 deg, close to the 90 deg singularity of roll/pitch/yaw, so roll and yaw can jump there while the orientation itself is smooth.', 'From TF, so it needs a running stack. Same value with or without the gripper.'],
+  home: ['Home pose', 'Moves to the safe rest pose (all joints at 0): x 0.056, y 0.000, z 0.213 m. Sim: end-effector glides there at about 5 cm/s. Real arm: a joint-space move of all six joints to 0 at 10% speed (the IK is paused for it, then restarted), so the wrist never ends up twisted.',
+    'A known, safe place to start and end every session on the robot.', 'Needs a running stack, no capture, recording or replay. Click again while moving to stop. On the real arm you are asked to confirm first.'],
+  logs: ['Logs', 'Live output of any process the dashboard started.', 'Find out why something failed without opening a terminal.', 'Choose the process from the list; the view follows new lines.'],
+};
+const tipEl = document.getElementById('tip');
+function showTip(target) {
+  const h = HELP[target.dataset.tip]; if (!h) return;
+  tipEl.innerHTML = `<span class="t">${h[0]}</span>${h[1]}<span class="s">Why use it</span>${h[2]}<span class="s">How</span>${h[3]}`;
+  tipEl.classList.remove('hidden');
+  const r = target.getBoundingClientRect(), w = tipEl.offsetWidth, hgt = tipEl.offsetHeight;
+  let x = Math.min(window.innerWidth - w - 8, Math.max(8, r.right - w));
+  let y = r.bottom + 6; if (y + hgt > window.innerHeight - 8) y = Math.max(8, r.top - hgt - 6);
+  tipEl.style.left = x + 'px'; tipEl.style.top = y + 'px';
+}
+document.addEventListener('mouseover', e => { const t = e.target.closest('[data-tip]'); if (t) showTip(t); });
+document.addEventListener('mouseout', e => { const t = e.target.closest('[data-tip]'); if (t && !t.contains(e.relatedTarget)) tipEl.classList.add('hidden'); });
+document.addEventListener('scroll', () => tipEl.classList.add('hidden'), true);
+
+const DEFAULT_LAYOUT = { schema:1, name:'Default', panels:[
+  { id:'robot3d', x:0, y:0, w:4, h:6 }, { id:'camera', x:4, y:0, w:4, h:6 }, { id:'capture', x:8, y:0, w:4, h:6 },
+  { id:'robot', x:0, y:6, w:4, h:3 }, { id:'processes', x:4, y:6, w:4, h:3 }, { id:'pose_chart', x:8, y:6, w:4, h:3 },
+  { id:'joints', x:0, y:9, w:3, h:4 }, { id:'logs', x:3, y:9, w:9, h:4 },
+  { id:'record', x:0, y:13, w:5, h:5 }, { id:'replay', x:5, y:13, w:7, h:5 },
+  { id:'results', x:0, y:18, w:12, h:5 },
+]};
+const ROWS_FIT = 12;           // grid cells are sized so 12 rows fill the window; the default layout is taller and scrolls
+const mounted = new Set();
+let grid = null, editing = false, editSnapshot = null, dirty = false;
+let savedLayouts = [], curLayout = 'default';   // curLayout: 'default' or the name of a saved layout
+
+function sanitizeLayout(l) {
+  if (!l || !Array.isArray(l.panels)) return null;
+  const seen = new Set(), panels = [];
+  for (const p of l.panels) {
+    const d = p && PANELS[p.id];
+    if (!d || seen.has(p.id)) continue;
+    const w = Math.max(d.minW, Math.min(12, +p.w || d.w)), h = Math.max(d.minH, Math.min(48, +p.h || d.h));
+    panels.push({ id:p.id, x:Math.max(0, Math.min(12 - w, +p.x || 0)), y:Math.max(0, +p.y || 0), w, h });
+    seen.add(p.id);
+  }
+  return panels.length ? { schema:1, name:String(l.name || 'My layout').slice(0, 64), saved_at:l.saved_at, panels } : null;
+}
+
+function cellHeight() {
+  // gridstack's margin sits inside each cell, so the rows simply share the available height
+  const avail = $('gridHost').clientHeight - 16;
+  return Math.max(48, Math.floor(avail / ROWS_FIT));
+}
+
+function panelEl(id) {
+  const d = PANELS[id];
+  const item = document.createElement('div');
+  item.className = 'grid-stack-item';
+  item.dataset.panel = id;
+  const content = document.createElement('div');
+  content.className = 'grid-stack-item-content';
+  content.innerHTML = `<div class="panel"><div class="panel-head"><span class="material-symbols-outlined">${d.icon}</span>${esc(d.title)}
+      <span class="info-btn" data-tip="${id}" aria-label="What is this panel?"><span class="material-symbols-outlined">info</span></span>
+      <button class="edit-only ml-auto text-slate-300 hover:text-red-400" title="Remove panel" onclick="removePanel('${id}')"><span class="material-symbols-outlined" style="color:inherit">close</span></button></div>
+    <div class="panel-body ${d.flush ? 'flush' : ''}"></div></div>`;
+  content.querySelector('.panel-body').appendChild($('tpl-' + id).content.cloneNode(true));
+  item.appendChild(content);
+  return item;
+}
+
+function mountPanel(p) {
+  const d = PANELS[p.id], el = panelEl(p.id);
+  if (grid) {
+    const attrs = { 'gs-w':p.w, 'gs-h':p.h, 'gs-min-w':d.minW, 'gs-min-h':d.minH, 'gs-id':p.id };
+    if (p.x == null) attrs['gs-auto-position'] = 'true'; else { attrs['gs-x'] = p.x; attrs['gs-y'] = p.y; }
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    $('grid').appendChild(el);
+    grid.makeWidget(el);
+  } else {  // fallback without gridstack: plain CSS grid, same positions, no editing
+    el.style.gridColumn = `${p.x + 1} / span ${p.w}`;
+    el.style.gridRow = `${p.y + 1} / span ${p.h}`;
+    $('grid').appendChild(el);
+  }
+  mounted.add(p.id);
+  for (const k of Object.keys(_html)) delete _html[k];
+  try { d.mount && d.mount(el); } catch (e) { console.error('mount', p.id, e); }
+}
+function unmountPanel(id) {
+  const d = PANELS[id];
+  try { d.unmount && d.unmount(); } catch (e) { console.error('unmount', id, e); }
+  mounted.delete(id);
+  const el = document.querySelector(`.grid-stack-item[data-panel="${id}"]`);
+  if (el) { if (grid) grid.removeWidget(el, true, false); else el.remove(); }
+}
+function applyLayout(layout) {
+  const l = sanitizeLayout(layout) || DEFAULT_LAYOUT;
+  [...mounted].forEach(unmountPanel);
+  if (grid) grid.batchUpdate();
+  l.panels.forEach(mountPanel);
+  if (grid) grid.batchUpdate(false);
+  if (ui.state) render(ui.state);
+  refreshCatalog();
+}
+function currentLayout(name) {
+  const panels = [...document.querySelectorAll('#grid > .grid-stack-item')].map(el => {
+    const n = el.gridstackNode || {};
+    return { id: el.dataset.panel, x: n.x ?? 0, y: n.y ?? 0, w: n.w ?? 1, h: n.h ?? 1 };
+  });
+  return { schema:1, name: name || (curLayout !== 'default' ? curLayout : 'My layout'), panels };
+}
+
+// ---------- customize ----------
+function refreshCatalog() {
+  $('catalog').innerHTML = Object.entries(PANELS).map(([id, d]) =>
+    `<button class="chip whitespace-nowrap ${mounted.has(id) ? 'on' : ''}" onclick="togglePanel('${id}')" title="${mounted.has(id) ? 'Remove' : 'Add'} ${esc(d.title)}">
+       <span class="material-symbols-outlined">${mounted.has(id) ? 'check' : 'add'}</span>${esc(d.title)}</button>`).join('');
+}
+function togglePanel(id) { mounted.has(id) ? removePanel(id) : addPanel(id); }
+function addPanel(id) {
+  const d = PANELS[id];
+  mountPanel({ id, w:d.w, h:d.h });
+  dirty = true; refreshCatalog(); if (ui.state) render(ui.state);
+  const el = document.querySelector(`.grid-stack-item[data-panel="${id}"] .panel`);
+  if (el) {  // it may land below the fold: bring it into view and flash it
+    el.scrollIntoView({ behavior:'smooth', block:'nearest' });
+    el.animate([{ boxShadow:'0 0 0 3px #60a5fa' }, { boxShadow:'0 0 0 0 transparent' }], { duration:1200 });
+  }
+}
+function removePanel(id) { unmountPanel(id); dirty = true; refreshCatalog(); }
+function enterEdit() {
+  if (!grid) return toast('Customizing needs gridstack (CDN not reachable); showing the layout read-only', 'warn');
+  editing = true; dirty = false; editSnapshot = currentLayout();
+  $('layoutName').value = curLayout !== 'default' ? curLayout : uniqueLayoutName('My layout'); updateSaveLabel();
+  document.body.classList.add('editing'); $('editBar').classList.remove('hidden');
+  grid.setStatic(false); refreshCatalog();
+  setTimeout(fitGrid, 0);
+}
+function exitEdit() {
+  editing = false; dirty = false;
+  document.body.classList.remove('editing'); $('editBar').classList.add('hidden');
+  grid.setStatic(true);
+  setTimeout(fitGrid, 0);
+}
+function cancelEdit() { applyLayout(editSnapshot); exitEdit(); }
+function resetToDefault() { applyLayout(DEFAULT_LAYOUT); dirty = true; }
+const layoutKey = n => String(n).trim().replace(/\s+/g, ' ').toLowerCase();
+const findLayout = n => savedLayouts.find(l => layoutKey(l.name) === layoutKey(n));
+function uniqueLayoutName(base) {
+  let n = base, i = 2;
+  while (findLayout(n)) n = `${base} ${i++}`;
+  return n;
+}
+function updateSaveLabel() {
+  const n = $('layoutName').value.trim(), ex = n && findLayout(n);
+  setText('saveLbl', !n ? 'Save layout' : ex ? `Update "${ex.name}"` : `Save as new "${n}"`);
+  $('layoutDelBtn').classList.toggle('hidden', !ex);
+}
+function rememberLayouts() { lsSet('piper_layouts', JSON.stringify(savedLayouts)); }
+async function saveLayout() {
+  const name = $('layoutName').value.trim().replace(/\s+/g, ' ');
+  if (!name) return toast('Give the layout a name first', 'error');
+  if (layoutKey(name) === layoutKey('Default layout')) return toast('"Default layout" is built in; choose another name', 'error');
+  const layout = currentLayout(name);
+  if (!layout.panels.length) return toast('Add at least one panel before saving', 'error');
+  const existed = !!findLayout(name);
+  try {
+    const r = await fetch('/api/layouts', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(layout) });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || r.status);
+    savedLayouts = j.layouts.map(sanitizeLayout).filter(Boolean);
+    curLayout = j.layout.name; rememberLayouts();
+    toast(`Layout "${j.layout.name}" ${existed ? 'updated' : 'saved'} (${j.path})`, 'ok');
+  } catch (e) {  // backend unreachable: keep it in this browser so nothing is lost
+    const l = sanitizeLayout(layout);
+    savedLayouts = findLayout(name) ? savedLayouts.map(x => layoutKey(x.name) === layoutKey(name) ? l : x) : [...savedLayouts, l];
+    curLayout = l.name; rememberLayouts();
+    toast(`Saved in this browser only; workspace save failed: ${e.message}`, 'warn');
+  }
+  exitEdit(); fillLayoutSel(curLayout);
+}
+async function deleteLayout() {
+  const ex = findLayout($('layoutName').value);
+  if (!ex || !confirm(`Delete the saved layout "${ex.name}"? This cannot be undone.`)) return;
+  try {
+    const r = await fetch('/api/layouts?name=' + encodeURIComponent(ex.name), { method:'DELETE' });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || r.status);
+    savedLayouts = j.layouts.map(sanitizeLayout).filter(Boolean);
+  } catch (e) {
+    savedLayouts = savedLayouts.filter(l => l !== ex);
+    toast(`Deleted in this browser only: ${e.message}`, 'warn');
+  }
+  rememberLayouts(); curLayout = 'default'; exitEdit(); fillLayoutSel('default'); applyLayout(DEFAULT_LAYOUT);
+  toast(`Layout "${ex.name}" deleted`, 'ok');
+}
+window.addEventListener('beforeunload', e => { if (editing && dirty) { e.preventDefault(); e.returnValue = ''; } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && editing) cancelEdit(); if (e.key === 'Escape') { closeLogModal(); closeGuide(); } });
+
+function fillLayoutSel(selected) {
+  const opts = savedLayouts.map(l => `<option value="L:${esc(l.name)}">★ ${esc(l.name)}</option>`);
+  opts.push('<option value="default">Default layout</option>');
+  $('layoutSel').innerHTML = opts.join('');
+  const v = selected && selected !== 'default' && findLayout(selected) ? 'L:' + findLayout(selected).name : 'default';
+  $('layoutSel').value = v;
+  curLayout = v === 'default' ? 'default' : v.slice(2);
+  lsSet('piper_layout_sel', curLayout);
+}
+function onLayoutSelect() {
+  if (editing) cancelEdit();
+  const v = $('layoutSel').value;
+  curLayout = v === 'default' ? 'default' : v.slice(2);
+  lsSet('piper_layout_sel', curLayout);
+  applyLayout(curLayout === 'default' ? DEFAULT_LAYOUT : findLayout(curLayout));
+}
+
+let fitTimer = null;
+function fitGrid() { if (grid) grid.cellHeight(cellHeight()); }
+window.addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = setTimeout(fitGrid, 150); });
+
+async function initLayout() {
+  if (window.GridStack) {
+    grid = GridStack.init({ column:12, cellHeight:cellHeight(), margin:4, float:false, staticGrid:true, animate:true,
+                            handle:'.panel-head', resizable:{ handles:'se, e, s' } }, $('grid'));
+    grid.on('change', () => { if (editing) dirty = true; });
+  } else {
+    $('grid').classList.add('css-grid');
+    $('grid').style.gridAutoRows = cellHeight() + 'px';
+    $('customizeBtn').disabled = true;
+    $('customizeBtn').title = 'Customizing needs gridstack (CDN not reachable)';
+  }
+  // Preference: layouts saved in the workspace > layouts saved in this browser > default
+  let server = null, local = [];
+  try {
+    const j = await (await fetch('/api/layouts')).json();
+    server = (j.layouts || []).map(sanitizeLayout).filter(Boolean);
+    if (j.error) toast(`${j.error}. Using ${lsGet('piper_layouts', null) ? 'the copies saved in this browser' : 'the default layout'}; save again to repair the file.`, 'warn', 12000);
+  } catch { /* backend unreachable: fall back to the browser copies */ }
+  try { local = (JSON.parse(lsGet('piper_layouts', '[]')) || []).map(sanitizeLayout).filter(Boolean); } catch {}
+  if (!local.length) { try { const old = sanitizeLayout(JSON.parse(lsGet('piper_layout', 'null'))); if (old) local = [old]; } catch {} }
+  savedLayouts = server && server.length ? server : local;
+  rememberLayouts();
+  const want = lsGet('piper_layout_sel', null);
+  fillLayoutSel(want && (want === 'default' || findLayout(want)) ? want : savedLayouts.length ? savedLayouts[0].name : 'default');
+  applyLayout(curLayout === 'default' ? DEFAULT_LAYOUT : findLayout(curLayout));
+}
+
+// ---------- guide + "what to do next" (plain language, driven by the live state) ----------
+const GLOSSARY = [
+  ['Simulation', 'A virtual robot on your screen (made with a program called Gazebo). Safe for practice.'],
+  ['Real PiPER', 'The physical robot arm, connected to this computer by a cable (CAN).'],
+  ['Stack', 'The set of programs that make the robot move: it reads your hand pose, smooths it, works out the joint angles, and sends them to the robot.'],
+  ['Control input', 'What you move to steer the arm: the <b>ARPose</b> phone app (move the phone) or <b>AR-CV</b> (a camera and a small motion sensor that track your hand).'],
+  ['Origin', 'The starting point. The robot copies your movement relative to where you were when the origin was set.'],
+  ['Clutch', 'In the ARPose app: the button you hold to stream your movement. Let go and the robot stops following.'],
+  ['Pose', 'A position (x, y, z in metres) and an orientation (which way the hand or gripper points).'],
+  ['End-effector', 'The tip of the arm, where the gripper is. Its position and orientation are shown in "Arm position".'],
+  ['Joints', 'The six turning points of the arm, in degrees (J1 at the base to J6 at the wrist).'],
+  ['Home pose', 'A safe resting pose with every joint at 0. A good place to start and finish every session.'],
+  ['Replay', 'The robot repeats a recorded movement several times, so you can see how consistent it is.'],
+  ['ITV', 'Inter-trial variability: how far apart the robot\'s repeated runs are, in millimetres. Smaller means more repeatable.'],
+  ['Participant ID', 'A short name (like U8) that keeps each person\'s recordings and results in their own folder.'],
+  ['CAN', 'The cable connection to the real arm. It must show <b>UP</b> before the real arm can start.'],
+];
+function guideStatus(st) {
+  const robot = st && st.robot !== 'offline', cap = st && !!st.capture, flow = st && st.rates && st.rates.raw > 1;
+  const rec = st && (st.recording.active || (st.replay && st.replay.active));
+  return [
+    { done: robot, title: 'Start the robot', text: 'In <b>Robot (start / stop)</b> choose <b>Simulation</b> (a virtual robot, safe for practice) or <b>Real PiPER</b>, then press <b>Start stack</b>. Wait for the green "ready" message.' },
+    { done: cap, title: 'Choose how you steer it', text: 'In <b>Control input</b> pick <b>ARPose App</b> (your phone) or <b>AR-CV</b> (camera), then press <b>Start capture</b>.' },
+    { done: flow, title: 'Move your hand', text: 'Phone: open the ARPose app, connect to the address shown, and hold the clutch. Camera: put your hand in the green square and press <b>C</b> to set the origin. The robot now follows you. Press <b>Home pose</b> at the top to send it back to rest.' },
+    { done: !!rec, title: 'Record, replay and measure (optional)', text: 'Type a <b>Participant ID</b> at the top, press <b>Start recording</b>, do the movement, then <b>Stop &amp; save</b>. In <b>Replay</b> choose the file and press Start; the <b>Repeatability results</b> panel then shows how repeatable the robot was.' },
+  ];
+}
+function renderGuide() {
+  const steps = guideStatus(ui.state);
+  const cur = steps.findIndex(x => !x.done);
+  $('guideSteps').innerHTML = steps.map((x, i) =>
+    `<li class="flex gap-3 rounded-lg border ${x.done ? 'border-emerald-700/60 bg-emerald-950/30' : i === cur ? 'border-sky-500 bg-sky-950/40' : 'border-slate-700 bg-slate-800/40'} p-3">
+       <span class="material-symbols-outlined flex-none ${x.done ? 'text-emerald-400' : i === cur ? 'text-sky-300' : 'text-slate-500'}">${x.done ? 'check_circle' : i === cur ? 'arrow_circle_right' : 'radio_button_unchecked'}</span>
+       <div><div class="font-semibold">${i + 1}. ${x.title}${i === cur ? ' <span class="pill pill-on ml-1">do this next</span>' : ''}</div><div class="text-xs text-slate-300 mt-0.5">${x.text}</div></div></li>`).join('');
+  if (!$('guideGlossary').childElementCount)
+    $('guideGlossary').innerHTML = GLOSSARY.map(([k, v]) => `<dt class="font-semibold text-cyan-300">${k}</dt><dd class="text-slate-300">${v}</dd>`).join('');
+}
+function openGuide() { renderGuide(); $('guideModal').classList.remove('hidden'); lsSet('piper_guide_seen', '1'); }
+function closeGuide() { $('guideModal').classList.add('hidden'); }
+function coachText(st) {
+  const real = st.robot === 'real', safe = real ? ' The real arm is on: keep the emergency stop within reach.' : '';
+  if (st.replay && st.replay.active) return st.replay.mode === 'home' ? 'The robot is moving to its rest pose. Keep clear.' + safe : 'Replaying a recorded movement. Watch the arm; the results appear when it finishes.' + safe;
+  if (st.recording.active) return 'Recording your movement. Press <b>Stop &amp; save</b> in the Record panel when you are done.' + safe;
+  if (st.robot === 'offline') return '<b>Step 1:</b> start the robot. In <b>Robot (start / stop)</b> choose <b>Simulation</b> (safe practice) or <b>Real PiPER</b>, then press <b>Start stack</b>.';
+  if (!st.capture) return '<b>Step 2:</b> choose how you steer. In <b>Control input</b> pick the ARPose phone app or the AR-CV camera, then press <b>Start capture</b>.' + safe;
+  if (!(st.rates && st.rates.raw > 1)) return st.capture === 'arpose'
+    ? '<b>Step 3:</b> waiting for your phone. Open the ARPose app, connect to the address shown, and hold the clutch.' + safe
+    : '<b>Step 3:</b> waiting for your hand. Hold your hand in the green square in the camera view and press <b>C</b> to set the origin.' + safe;
+  return 'You are in control. Move slowly; the robot follows. Press <b>Start recording</b> to save a demonstration, or <b>Home pose</b> (top) to finish.' + safe;
+}
+
+// ---------- webcam panel: the live preview served by piper_agentic webcam_sync_record.py (only one program can open the camera) ----------
+const WEBCAM_PORT = 8767;
+let wcTimer = null, wcRefresh = null;
+function startWebcamView() {
+  const img = $('webcamImg'), msg = $('webcamMsg');
+  if (!img) return;
+  const connect = () => { img.src = `http://${location.hostname}:${WEBCAM_PORT}/stream?t=${Date.now()}`; };
+  img.onload = () => { img.classList.remove('hidden'); msg.classList.add('hidden'); };
+  img.onerror = () => {   // not running yet (or it stopped): show the hint and keep trying
+    img.classList.add('hidden'); msg.classList.remove('hidden');
+    clearTimeout(wcTimer); wcTimer = setTimeout(connect, 3000);
+  };
+  connect();
+  // An MJPEG stream that ends (preview / recorder restarted) leaves the last frame on screen WITHOUT an error event,
+  // so the panel froze for good. Refresh the connection every 15 s: a stalled stream recovers by itself.
+  clearInterval(wcRefresh); wcRefresh = setInterval(connect, 15000);
+}
+function stopWebcamView() { clearTimeout(wcTimer); wcTimer = null; clearInterval(wcRefresh); wcRefresh = null; const img = $('webcamImg'); if (img) { img.onload = img.onerror = null; img.removeAttribute('src'); } }
+
+// ---------- recording sync: millisecond timecode + SYNC mark ----------
+// Date.now() is the computer's clock, the same clock the ROS bag, the arm driver and sync_record.py use.
+let tcTimer = null;
+const tcText = ms => { const d = new Date(ms), p = (n, w = 2) => String(n).padStart(w, '0'); return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${p(d.getMilliseconds(), 3)}`; };
+function toggleTimecode(on) {
+  on = on === undefined ? !tcTimer : on;
+  if (on && !tcTimer) { $('syncClock').classList.remove('hidden'); tcTimer = setInterval(() => { $('syncClock').textContent = tcText(Date.now()); }, 16); }
+  if (!on && tcTimer) { clearInterval(tcTimer); tcTimer = null; $('syncClock').classList.add('hidden'); }
+  $('tcBtn').classList.toggle('btn-primary', !!tcTimer);
+  lsSet('piper_timecode', tcTimer ? '1' : '0');
+}
+function syncMark() { send({ cmd:'sync_mark' }); }
+function onSyncMark(m) {   // flash the whole page: the flash and the timecode on it are what a screen recording keys on
+  $('syncN').textContent = '#' + m.n; $('syncT').textContent = tcText(m.t * 1000);
+  const f = $('syncFlash'); f.classList.remove('hidden');
+  setTimeout(() => f.classList.add('hidden'), 400);
+  toast(`SYNC #${m.n} at ${tcText(m.t * 1000)}`, 'ok');
+}
+if (lsGet('piper_timecode', '0') === '1') setTimeout(() => toggleTimecode(true), 0);
+
+// ======================= rendering =======================
+function pickSource(s) {
+  ui.source = s;
+  document.querySelectorAll('#srcSeg button').forEach(b => b.classList.toggle('active', b.dataset.src === s));
+  updateCaptureHelp();
+}
+function pickMode(m) {
+  ui.mode = m;
+  document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('active', b.dataset.mode === m));
+  setText('stackStartLbl', `Start ${m.toUpperCase()} stack`);
+  const can = $('canRow'); if (can) can.classList.toggle('hidden', m !== 'real');
+}
+function updateCaptureHelp() {
+  const st = ui.state, active = st && st.capture ? st.capture : ui.source;
+  const a = $('arposeHelp'), k = $('arcvKeys');
+  if (a) a.classList.toggle('hidden', active !== 'arpose');
+  if (k) k.classList.toggle('hidden', active !== 'arcv');
+  const e = $('engineRow');
+  if (e) {
+    e.classList.toggle('hidden', active !== 'arcv');
+    const sel = $('engineSel');
+    if (sel) { if (!sel.dataset.init) { sel.value = lsGet('piper_engine', 'fast'); sel.dataset.init = 1; } sel.disabled = !!(st && st.capture); }
+  }
+}
+function startCapture() {
+  const sel = $('engineSel');
+  send({ cmd:'capture_start', source:ui.source, engine: sel && ui.source === 'arcv' ? sel.value : 'fast' });
+}
+
+function render(st) {
+  const first = !ui.state; ui.state = st;
+  const svc = st.services, busy = new Set(st.busy);
+  if (first && st.robot !== 'offline') ui.mode = st.robot;
+  if (first && st.capture) ui.source = st.capture;
+
+  // header (always present)
+  setText('hostLbl', `${st.host}:${location.port}`);
+  const rb = $('robotBadge');
+  rb.className = 'pill ' + (st.robot === 'offline' ? 'pill-off' : st.robot === 'real' ? 'pill-warn' : 'pill-on');
+  rb.textContent = st.robot === 'offline' ? 'ROBOT OFFLINE' : st.robot === 'real' ? 'REAL ROBOT' : 'SIM MODE';
+  const cb = $('captureBadge');
+  cb.className = 'pill ' + (st.capture ? 'pill-on' : 'pill-off');
+  cb.textContent = st.capture ? (st.capture === 'arpose' ? 'ARPOSE' : 'AR-CV') + ` · ${st.rates.raw} Hz` : 'NO CAPTURE';
+  $('recBadge').classList.toggle('hidden', !st.recording.active);
+  $('replayBadge').classList.toggle('hidden', !st.replay.active);
+  if (st.replay.active) $('replayBadge').textContent = st.replay.mode === 'home' ? 'HOMING' : `REPLAY ${st.replay.run}/${st.replay.total}`;
+  const homing = st.replay.active && st.replay.mode === 'home';
+  $('homeBtn').disabled = !homing && (st.robot === 'offline' || !svc.ik.running || st.replay.active || !!st.capture || st.recording.active);
+  $('homeBtn').title = st.robot === 'offline' ? 'Start the robot stack first' : st.capture ? 'Stop capture first' : '';
+  setText('homeLbl', homing ? 'Stop' : 'Home pose');
+  $('homeBtn').classList.toggle('btn-danger', homing);
+  $('staleBanner').classList.toggle('hidden', !st.stale.length);
+  $('realBanner').classList.toggle('hidden', st.robot !== 'real');
+  setHtml('coachTxt', coachText(st));
+  if (!$('guideModal').classList.contains('hidden')) renderGuide();
+  $('staleList').textContent = st.stale.join(' · ');
+  if (!first && st.bad_poses > ui.badPoses) toast(`${st.bad_poses - ui.badPoses} invalid (NaN/Inf) poses dropped from /target_pose_raw`, 'warn');
+  ui.badPoses = st.bad_poses;
+
+  if (mounted.has('robot')) {
+    const stackUp = svc.sim.running || svc.real.running;
+    document.querySelectorAll('#modeSeg button').forEach(b => b.disabled = stackUp);
+    pickMode(ui.mode);
+    $('stackStart').disabled = stackUp || busy.has('stack_start');
+    setText('stackStartLbl', busy.has('stack_start') ? 'Starting…' : `Start ${ui.mode.toUpperCase()} stack`);
+    $('stackStop').disabled = !(stackUp || svc.ik.running) || busy.has('stack_stop');
+    $('pipeWarn').classList.toggle('hidden', !st.pipeline);
+    setText('pipeWarn', st.pipeline ? `Pipeline problem: ${st.pipeline}. Commands will not reach the robot — stop and restart the stack.` : '');
+    $('canPill').className = 'pill ' + (st.can === 'up' ? 'pill-on' : 'pill-err');
+    setText('canPill', st.can.toUpperCase());
+    $('canHelp').classList.toggle('hidden', st.can === 'up');
+  } else if (st.pipeline && !ui.pipeWarned) {
+    toast(`Pipeline problem: ${st.pipeline}`, 'error'); ui.pipeWarned = true;  // still surfaced without the Robot panel
+  }
+  if (!st.pipeline) ui.pipeWarned = false;
+
+  if (mounted.has('processes')) setHtml('svcList', Object.entries(svc).map(([n, s]) => {
+    const failed = !s.running && s.exit_code != null && s.exit_code !== 0 && !s.stopped;
+    const cls = s.running ? 'pill-on' : failed ? 'pill-err' : 'pill-off';
+    const txt = s.running ? `up ${fmtUp(s.uptime)}` : failed ? `exit ${s.exit_code}` : s.stopped ? 'stopped' : 'off';
+    return `<button class="flex items-center justify-between bg-slate-900 border border-slate-700 rounded-md px-2 py-1 text-[11px] hover:border-blue-500" onclick="showLog('${n}')" title="Show log">
+      <span class="flex items-center gap-1.5"><span class="dot ${s.running ? 'on' : ''}"></span>${SVC_LABELS[n]}</span><span class="pill ${cls}">${txt}</span></button>`;
+  }).join(''));
+
+  if (mounted.has('joints')) {
+    setText('jointSrc', st.joint_src === 'real' ? 'real, measured' : st.joint_src === 'sim' ? 'Gazebo' : 'no data');
+    setHtml('jointTiles', st.joints.map((j, i) => `<div class="tile !p-1.5 text-center"><div class="k">J${i+1}</div><div class="mono fv font-bold">${deg(j)}</div></div>`).join(''));
+    setHtml('eeRpyTiles', ['roll','pitch','yaw'].map((a, i) => `<div class="tile !p-1.5 text-center"><div class="k">${a}</div><div class="mono fv font-bold">${st.ee_rpy && st.ee_rpy[i] != null ? st.ee_rpy[i].toFixed(1) : '—'}</div></div>`).join(''));
+    setHtml('eeQuatTiles', ['qx','qy','qz','qw'].map((a, i) => `<div class="tile !p-1.5 text-center"><div class="k">${a}</div><div class="mono fv font-bold">${st.ee_q && st.ee_q[i] != null ? st.ee_q[i].toFixed(3) : '—'}</div></div>`).join(''));
+    setHtml('eeTiles', ['x','y','z'].map((a, i) => `<div class="tile !p-1.5 text-center"><div class="k">${a}</div><div class="mono fv font-bold">${st.ee && st.ee[i] != null ? st.ee[i].toFixed(3) : '—'}</div></div>`).join(''));
+  }
+
+  if (mounted.has('capture')) {
+    document.querySelectorAll('#srcSeg button').forEach(b => b.disabled = !!st.capture);
+    if (st.capture && ui.source !== st.capture) pickSource(st.capture);
+    $('capStart').disabled = !!st.capture || busy.has('capture_start') || st.replay.active;
+    $('capStop').disabled = !st.capture || busy.has('capture_stop');
+    setText('rateRaw', st.rates.raw); setText('rateFilt', st.rates.filt);
+    setText('arposeUrl', `ws://${st.host}:8765`);
+    const g = st.gripper_cmd, noGrip = st.robot === 'real' && st.gripper_present === false;
+    setText('gripTxt', noGrip ? 'no gripper attached' : g == null ? '—' : `${Math.round(g * 100)}% open · ${(g * 70).toFixed(1)} mm`);
+    $('gripTile').classList.toggle('opacity-40', noGrip);
+    $('gripBar').style.width = (noGrip || g == null ? 0 : g * 100) + '%';
+    updateCaptureHelp();
+  }
+
+  if (mounted.has('camera')) manageVideo(st);
+  if (window.robotView) window.robotView.update(st);
+
+  const rec = st.recording;
+  if (mounted.has('record')) {
+    $('recStart').disabled = rec.active || st.replay.active;
+    $('recStop').disabled = !rec.active;
+    setText('recElapsed', rec.elapsed.toFixed(1) + 's');
+    setText('recSamples', rec.samples);
+    $('recTf').innerHTML = st.ee ? '<span class="text-emerald-400">OK</span>' : '<span class="text-red-400">none</span>';
+    setText('recNext', rec.active ? rec.file.split('/').pop() : nextName());
+    setText('userDir', `${st.data_root}/${user()}`);
+  }
+
+  if (mounted.has('replay')) {
+    const rp = st.replay;
+    setText('repTarget', st.robot === 'offline' ? '(no robot)' : st.robot.toUpperCase());
+    $('repStart').disabled = rp.active || !svc.ik.running || !!st.capture || rec.active;
+    $('repStart').title = !svc.ik.running ? 'Start the robot stack first' : st.capture ? 'Stop capture first' : '';
+    $('repStop').disabled = !rp.active;
+    setText('repPhase', rp.phase ? rp.phase[0].toUpperCase() + rp.phase.slice(1) : 'Idle');
+    setText('repRun', rp.total ? `run ${rp.run}/${rp.total}` : '');
+    const overall = rp.total ? ((rp.run - 1 + (rp.progress || 0)) / rp.total) * 100 : 0;
+    $('repBar').style.width = (rp.phase === 'done' ? 100 : overall) + '%';
+    setText('repOut', rp.out_dir || '');
+  }
+
+  pushChart(st);
+}
+
+// ---------- target vs actual chart (buffer always kept; chart exists only while mounted) ----------
+const CHART_N = 100;
+const chartBuf = { labels: [], data: [[], [], [], [], [], []] };
+let chart = null, chartTick = 0;
+function pushChart(st) {
+  if (++chartTick % 2) return;  // 5 Hz
+  chartBuf.labels.push('');
+  for (let i = 0; i < 3; i++) {
+    chartBuf.data[i].push(st.raw ? st.raw[i] : null);
+    chartBuf.data[3 + i].push(st.ee ? st.ee[i] : null);
+  }
+  if (chartBuf.labels.length > CHART_N) { chartBuf.labels.shift(); chartBuf.data.forEach(d => d.shift()); }
+  if (chart) chart.update('none');
+}
+function mountPoseChart() {
+  const cols = ['#f43f5e', '#10b981', '#38bdf8'];
+  chart = new Chart($('poseChart'), {
+    type: 'line',
+    data: { labels: chartBuf.labels, datasets: chartBuf.data.map((d, i) => ({
+      data: d, borderColor: cols[i % 3], borderDash: i < 3 ? [5, 4] : [], borderWidth: i < 3 ? 1.5 : 2, pointRadius: 0 })) },
+    options: { animation:false, responsive:true, maintainAspectRatio:false, spanGaps:true, plugins:{ legend:{ display:false } },
+      scales:{ x:{ display:false }, y:{ ticks:{ color:'#94a3b8', font:{ size:10 } }, grid:{ color:'#1e293b' } } } }
+  });
+}
+function unmountPoseChart() { if (chart) { chart.destroy(); chart = null; } }
+
+// ---------- camera (video socket only while the panel is mounted and AR-CV runs) ----------
+let videoWs = null, videoUrl = null, videoFrames = 0, videoLastTry = 0;
+function manageVideo(st) {
+  const want = st.capture === 'arcv' && st.services.arcv_cam.running;
+  if (want && !videoWs && Date.now() - videoLastTry > 2000) openVideo();
+  if (!want && videoWs) closeVideo();
+  const showImg = want && videoFrames > 0;
+  $('videoImg').classList.toggle('hidden', !showImg);
+  $('videoPlaceholder').classList.toggle('hidden', showImg);
+  setText('videoMsg', want ? 'Waiting for camera frames (RealSense init can take ~10 s)…'
+    : st.capture === 'arpose' ? 'ARPose streams poses only (no camera video).' : 'Start AR-CV capture to see the L515 feed.');
+  setText('videoStats', videoWs ? `${videoFrames} frames` : '');
+}
+function openVideo() {
+  videoFrames = 0; videoLastTry = Date.now();
+  videoWs = new WebSocket(`ws://${location.host}/video`);
+  videoWs.binaryType = 'blob';
+  videoWs.onmessage = ev => {
+    videoFrames++;
+    const img = $('videoImg'); if (!img) return;
+    const url = URL.createObjectURL(ev.data);
+    img.src = url;
+    if (videoUrl) URL.revokeObjectURL(videoUrl);
+    videoUrl = url;
+  };
+  videoWs.onclose = () => { videoWs = null; };
+}
+function closeVideo() {
+  if (videoWs) { videoWs.onclose = null; videoWs.close(); videoWs = null; }
+  if (videoUrl) { URL.revokeObjectURL(videoUrl); videoUrl = null; }
+}
+function arcvKey(k) {
+  // keys go through the dashboard's /video relay; use the camera socket if open, else a short-lived one
+  if (videoWs && videoWs.readyState === 1) { videoWs.send(JSON.stringify({ type:'key', key:k })); toast(`AR-CV key '${k}' sent`); return; }
+  if (!(ui.state && ui.state.services.arcv_cam.running)) return toast('AR-CV is not running', 'error');
+  const s = new WebSocket(`ws://${location.host}/video`);
+  s.onopen = () => { s.send(JSON.stringify({ type:'key', key:k })); toast(`AR-CV key '${k}' sent`); setTimeout(() => s.close(), 300); };
+  s.onerror = () => toast('Could not reach AR-CV', 'error');
+}
+
+// ---------- record / files / replay ----------
+function mountRecord() {
+  const p = $('recPrefix');
+  p.value = lsGet('piper_prefix', 'human');
+  p.addEventListener('change', () => lsSet('piper_prefix', p.value.trim()));
+}
+function nextName() {
+  const p = ($('recPrefix') && $('recPrefix').value.trim()) || 'human';
+  let n = 1; const names = new Set(ui.files.map(f => f.path));
+  while (names.has(`${p}_${n}.csv`)) n++;
+  return `${p}_${n}.csv`;
+}
+function startRec() {
+  if (!user()) return toast('Enter a participant / user ID first (top bar)', 'error');
+  send({ cmd:'rec_start', user:user(), prefix:$('recPrefix').value.trim() || 'human' });
+}
+function refreshFiles() { if (user()) send({ cmd:'files', user:user() }); }
+function renderFiles() {
+  const m = ui.filesMsg;
+  if (!m || m.user !== user()) return;
+  ui.files = m.files;
+  const sel = $('fileSel');
+  if (sel) {
+    const prev = sel.value;
+    const rec = m.files.map(f => `<option value="${esc(f.path)}">${esc(f.path)}  ·  ${(f.size/1024).toFixed(0)} kB</option>`).join('');
+    const ds = (m.dataset || []).map(f => `<option value="${esc(f.path)}">${esc(f.path.replace(/^dataset\//, ''))}  ·  ${(f.size/1024).toFixed(0)} kB</option>`).join('');
+    sel.innerHTML = `<optgroup label="Recordings (${esc(user())})">${rec || '<option disabled>none yet</option>'}</optgroup>`
+                  + `<optgroup label="Dataset (&lt;workspace&gt;/Dataset)">${ds || '<option disabled>empty</option>'}</optgroup>`;
+    if (prev && [...sel.options].some(o => o.value === prev)) sel.value = prev;
+  }
+  const bl = $('batchList');
+  if (bl) {
+    bl.innerHTML = m.batches.map(b => `<button class="text-left px-2 py-1 rounded bg-slate-900 border border-slate-700 hover:border-blue-500 truncate" data-batch="${esc(b)}">${esc(b.replace('replays/',''))}</button>`).join('')
+      || '<span class="text-slate-500">None yet.</span>';
+    bl.querySelectorAll('[data-batch]').forEach(el => el.onclick = () => send({ cmd:'batch', user:user(), path:el.dataset.batch }));
+  }
+}
+async function uploadCsv(input) {
+  const f = input.files[0]; input.value = '';
+  if (!f) return;
+  if (!user()) return toast('Enter a participant / user ID first (top bar)', 'error');
+  const name = f.name.replace(/[^A-Za-z0-9_.-]/g, '_');
+  try {
+    const r = await fetch(`/api/upload?user=${encodeURIComponent(user())}&name=${encodeURIComponent(name)}`, { method:'POST', body: await f.text() });
+    const j = await r.json();
+    if (!j.ok) return toast('Upload failed: ' + j.error, 'error');
+    toast(`Uploaded ${j.path}: ${j.points} points, ${j.duration}s${j.replaced ? ' (replaced the previous file with this name)' : ''}`, 'ok');
+    refreshFiles();
+    setTimeout(() => { if ($('fileSel')) $('fileSel').value = j.path; }, 400);
+  } catch (e) { toast('Upload failed: ' + e.message, 'error'); }
+}
+function startReplay() {
+  const file = $('fileSel').value;
+  if (!file) return toast('Select a trajectory first', 'error');
+  if (!user()) return toast('Enter a participant / user ID first (top bar)', 'error');
+  const n = +$('repCount').value;
+  if (ui.state.robot === 'real' && !confirm(`Replay ${file} ${n}x on the REAL robot? Keep the workspace clear and a hand on the E-stop.`)) return;
+  send({ cmd:'replay_start', user:user(), file, repeat:n, interval:+$('repInterval').value, settle:+$('repSettle').value });
+}
+
+function homeClick() {
+  const st = ui.state; if (!st) return;
+  if (st.replay.active && st.replay.mode === 'home') return send({ cmd:'replay_stop' });
+  if (st.robot === 'real' && !confirm('Move the REAL arm to the home pose (all joints 0: x 0.056, y 0, z 0.213 m)? Keep the workspace clear and a hand on the E-stop.')) return;
+  send({ cmd:'home' });
+}
+
+// ---------- results ----------
+let itvChart = null;
+function onItv(r) {
+  ui.lastItv = r;
+  if (!r.live) refreshFiles();
+  if (mounted.has('results')) renderItv(r);
+  else if (!r.live) toast(`ITV: mean ${r.itv_mean_mm.toFixed(2)} mm (time-free ${r.time_free ? r.time_free.itv_mm.mean.toFixed(2) : '—'} mm) · add the Results panel for details`, 'ok');
+}
+function onItvReset(m) {  // a new batch started: the previous batch's numbers must not look current
+  ui.lastItv = null;
+  if (!mounted.has('results')) return;
+  $('itvBody').classList.add('hidden'); $('itvEmpty').classList.remove('hidden');
+  setText('itvEmpty', `Batch running (${m.total} runs). Live ITV appears after run 2 and updates after every run.`);
+}
+const mm = (v, d = 2) => v == null ? '—' : v.toFixed(d) + ' mm';
+function renderItv(r) {
+  $('itvEmpty').classList.add('hidden'); $('itvBody').classList.remove('hidden');
+  const st = $('itvStatus');
+  st.className = 'pill ' + (r.live ? 'pill-warn' : 'pill-on');
+  st.textContent = r.live ? `LIVE · ${r.runs}/${r.total} runs` : `FINAL · ${r.runs} runs`;
+  const ta = r.time_aligned, tf = r.time_free;
+  setText('itvMean', mm(r.itv_mean_mm));
+  setText('itvP95', mm(r.itv_p95_mm));
+  setText('rmseMean', mm(r.rmse_mean_mm, 1));
+  setText('oriTA', ta ? ta.orient_err_deg.toFixed(2) + '°' : '—');
+  setText('itvFreeMean', tf ? mm(tf.itv_mm.mean) : '—');
+  setText('itvFreeP95', tf ? `${tf.itv_mm.p95.toFixed(2)} · ${tf.itv_orient_deg.mean.toFixed(2)}°` : '—');
+  setText('pathErr', tf ? mm(tf.path_err_mm) : '—');
+  setText('oriTF', tf ? `${tf.orient_err_deg.toFixed(2)}° · ${Math.round(tf.lag_ms)}` : '—');
+  const f = v => v == null ? '—' : v;
+  $('runTable').innerHTML = r.per_run.map(p => `<tr class="border-t border-slate-800"><td class="py-1">${esc(p.file)}</td><td>${p.duration_s}</td><td>${p.rmse_mm}</td><td>${p.max_err_mm}</td><td>${f(p.path_err_mm)}</td><td>${f(p.orient_err_free_deg)}</td><td>${f(p.lag_ms)}</td></tr>`).join('');
+  setText('itvDir', r.out_dir || '');
+  if (r.curve) {
+    const pts = c => c.t.map((t, i) => ({ x: t, y: c.itv_mm[i] }));
+    const ds = [{ data: pts(r.curve), borderColor:'#22d3ee', backgroundColor:'rgba(34,211,238,.12)', fill:true, borderWidth:1.5, pointRadius:0 }];
+    if (r.curve_free) ds.push({ data: pts(r.curve_free), borderColor:'#6ee7b7', borderWidth:1.5, pointRadius:0, fill:false });
+    const data = { datasets: ds };
+    if (itvChart) { itvChart.data = data; itvChart.update(); }
+    else itvChart = new Chart($('itvChart'), { type:'line', data, options:{ animation:false, maintainAspectRatio:false, parsing:true, plugins:{ legend:{ display:false } },
+      scales:{ x:{ type:'linear', ticks:{ color:'#94a3b8', maxTicksLimit:8, font:{ size:9 } }, title:{ display:true, text:'target time (s)', color:'#64748b', font:{ size:9 } }, grid:{ color:'#1e293b' } },
+               y:{ ticks:{ color:'#94a3b8', font:{ size:9 } }, title:{ display:true, text:'ITV (mm)', color:'#64748b', font:{ size:9 } }, grid:{ color:'#1e293b' } } } } });
+  }
+}
+
+// ---------- logs (Logs panel, or a pop-up when the panel is not on the layout) ----------
+const logLines = []; let logDirty = false;
+const logTarget = () => $('logPre') || (!$('logModal').classList.contains('hidden') ? $('logModalPre') : null);
+function mountLogs() {
+  $('logSel').innerHTML = Object.entries(SVC_LABELS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+  $('logSel').value = ui.logSvc;
+  logDirty = true;
+}
+function loadLogs(svc) { if (svc) ui.logSvc = svc; if (ws && ws.readyState === 1) send({ cmd:'logs', name: ui.logSvc }); }
+function showLog(n) {
+  ui.logSvc = n; logLines.length = 0; logDirty = true;
+  if (mounted.has('logs')) { $('logSel').value = n; }
+  else { $('logModalTitle').textContent = `Log · ${SVC_LABELS[n]}`; $('logModal').classList.remove('hidden'); }
+  loadLogs(n);
+}
+function closeLogModal() { $('logModal').classList.add('hidden'); }
+function onLog(m) {
+  if (m.service !== ui.logSvc) return;
+  logLines.push(m.line);
+  if (logLines.length > 3000) logLines.splice(0, logLines.length - 3000);
+  logDirty = true;
+}
+setInterval(() => {
+  const pre = logTarget();
+  if (!logDirty || !pre) return;
+  logDirty = false;
+  const atBottom = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 20;
+  pre.textContent = logLines.join('\n');
+  if (atBottom) pre.scrollTop = pre.scrollHeight;
+}, 200);
+
+initLayout().finally(() => { connect(); if (!lsGet('piper_guide_seen', null)) openGuide(); });
+</script>
+
+<!-- 3D digital twin: URDF + live joint states (sim: Gazebo /joint_states, real: measured /joint_states_single).
+     One renderer for the page; the 3D robot panel attaches/detaches its canvas and it only renders while attached. -->
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+               "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import URDFLoader from 'https://cdn.jsdelivr.net/npm/urdf-loader@0.12.3/src/URDFLoader.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%'; renderer.domElement.style.display = 'block';
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 20);
+camera.up.set(0, 0, 1);                       // ROS convention: z up, so no frame conversion needed
+camera.position.set(0.78, -0.62, 0.52);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0.12, 0, 0.18);
+controls.update();
+scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.4));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(1, -1, 2); scene.add(sun);
+const grid = new THREE.GridHelper(1.2, 24, 0x475569, 0x1e293b); grid.rotation.x = Math.PI / 2; scene.add(grid);
+scene.add(new THREE.AxesHelper(0.08));
+
+const sphere = (r, color, opacity = 1) => new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14),
+  new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity }));
+const rawM = sphere(0.012, 0xf43f5e), filtM = sphere(0.009, 0xfbbf24, 0.85);
+scene.add(rawM, filtM);
+// End-effector path as independent segments, so it can have gaps (replay: moves to the start point and
+// the pauses between runs are not drawn, and run N never connects to run N+1).
+const TRAIL_SEGS = 1500, trailPos = new Float32Array(TRAIL_SEGS * 6);
+const trailGeo = new THREE.BufferGeometry(); trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos, 3));
+trailGeo.setDrawRange(0, 0);
+const trail = new THREE.LineSegments(trailGeo, new THREE.LineBasicMaterial({ color: 0x22d3ee }));
+trail.frustumCulled = false;
+scene.add(trail);
+let trailSegs = 0, penDown = null, wasReplaying = false;  // penDown: last drawn point, null = start a new stroke
+function addTrailPoint(p) {
+  if (penDown) {
+    if (trailSegs === TRAIL_SEGS) { trailPos.copyWithin(0, 6); trailSegs--; }
+    trailPos.set(penDown, trailSegs * 6); trailPos.set(p, trailSegs * 6 + 3); trailSegs++;
+    trailGeo.setDrawRange(0, trailSegs * 2); trailGeo.attributes.position.needsUpdate = true;
+  }
+  penDown = p;
+}
+function clearTrailSegs() { trailSegs = 0; penDown = null; trailGeo.setDrawRange(0, 0); invalidate(); }
+
+let robot = null, modelVariant = null, modelError = false;
+// variant 'gripper' | 'none': the real driver reports whether a gripper is attached (/piper/gripper_present);
+// 'none' is the same kinematic tree with the gripper links not drawn
+function loadModel(variant = 'gripper') {
+  if (modelVariant === variant) return;
+  modelVariant = variant; modelError = false;
+  const loader = new URDFLoader();
+  loader.packages = { piper_description: '/pkg/piper_description' };
+  loader.load('/robot/piper.urdf' + (variant === 'none' ? '?gripper=0' : ''), r => {
+    if (modelVariant !== variant) return;   // superseded while loading
+    if (robot) scene.remove(robot);
+    robot = r; invalidate();
+    r.traverse(o => { if (o.isMesh) o.material = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.25, roughness: 0.55 }); });
+    scene.add(r);
+  }, undefined, e => { modelError = true; console.error(e); });
+}
+
+const names = ['joint1', 'joint2', 'joint3', 'joint4', 'joint5', 'joint6', 'joint7', 'joint8'];
+const goal = {}, cur = {};
+let host = null, srcText = 'loading model…';
+// on-demand rendering state: declared here, BEFORE anything that can call invalidate() (mount() runs at module load)
+let tPrev = performance.now(), dirty = 3, lastRender = 0, lastSig = '';
+const invalidate = () => { dirty = 3; };
+const ro = new ResizeObserver(resize);
+
+// ---- latency flag: how far behind the real arm the drawn arm is ----
+// joint measurement -> dashboard (driver CAN stamp, real only) + held in dashboard + network (RTT/2)
+// + display smoothing. RTT is measured with a ping every 2 s.
+const SMOOTH_TC = 0.02;                 // s, display easing time constant (was ~0.08)
+const UPDATE_WAIT_MS = 25;              // average wait for the next 20 Hz state message
+let rttMs = null, lastLat = null, modelErr = [];
+setInterval(() => { if (host && window.send && ws && ws.readyState === 1) ws.send(JSON.stringify({ cmd: 'ping', t: performance.now() })); }, 2000);
+function pong(m) { if (typeof m.t === 'number') rttMs = performance.now() - m.t; }
+function modelCheck(st) {
+  // rendered model at the latest joints vs the EE from TF (robot_state_publisher): checks the drawn
+  // kinematics, independent of display smoothing
+  if (!robot || !st.ee || !robot.links.gripper_base) return;
+  for (const n of names) if (n in goal && robot.joints[n]) robot.joints[n].setJointValue(goal[n]);
+  const v = new THREE.Vector3(); robot.links.gripper_base.updateWorldMatrix(true, false); robot.links.gripper_base.getWorldPosition(v);
+  for (const n of names) if (n in cur && robot.joints[n]) robot.joints[n].setJointValue(cur[n]);
+  modelErr.push(Math.hypot(v.x - st.ee[0], v.y - st.ee[1], v.z - st.ee[2]) * 1000);
+  if (modelErr.length > 40) modelErr.shift();
+}
+function updateLatency(st) {
+  const el = document.getElementById('lat3d'); if (!el) return;
+  if (!st.joint_src || st.js_age_ms == null) { el.textContent = 'latency —'; el.className = el.className.replace(/text-\S+-\d00/g, '') + ' text-slate-400'; return; }
+  const transit = st.js_transit_ms ?? 0, net = rttMs != null ? rttMs / 2 : 0, smooth = SMOOTH_TC * 1000;
+  const total = transit + st.js_age_ms + UPDATE_WAIT_MS + net + smooth;
+  lastLat = total;
+  const sorted = [...modelErr].sort((a, b) => a - b), med = sorted.length ? sorted[sorted.length >> 1] : null;
+  const colour = total < 100 ? 'text-emerald-300' : total < 250 ? 'text-amber-300' : 'text-rose-300';
+  el.className = el.className.replace(/text-\S+-\d00/g, '').trim() + ' ' + colour;
+  el.textContent = `latency ≈ ${Math.round(total)} ms` + (med != null ? ` · model Δ ${med.toFixed(1)} mm` : '');
+  el.title = `How far behind the real arm this view is (display only; robot control is not affected).\n`
+    + `joint measurement → dashboard: ${st.js_transit_ms != null ? st.js_transit_ms.toFixed(1) + ' ms' : 'n/a (sim time)'}\n`
+    + `held in dashboard until sent: ${st.js_age_ms.toFixed(1)} ms\n`
+    + `waiting for the next update (20 Hz): ~${UPDATE_WAIT_MS} ms average\n`
+    + `network (RTT/2): ${rttMs != null ? (rttMs / 2).toFixed(1) + ' ms' : 'measuring…'}\n`
+    + `display smoothing: ~${smooth.toFixed(0)} ms\n`
+    + `model Δ: drawn gripper_base vs TF end-effector at the same joints (median of the last 2 s)`
+    + (st.robot === 'real' && st.gripper_present === false ? '\nNo gripper detected: gripper not drawn.' : '');
+}
+
+function update(st) {
+  loadModel(st.robot === 'real' && st.gripper_present === false ? 'none' : 'gripper');
+  (st.joints || []).forEach((v, i) => { if (v != null) goal[names[i]] = v; });
+  if (st.fingers) { goal.joint7 = st.fingers[0]; goal.joint8 = st.fingers[1]; }
+  rawM.visible = !!st.raw; if (st.raw) rawM.position.set(...st.raw);
+  filtM.visible = !!st.filt; if (st.filt) filtM.position.set(...st.filt);
+  // Replay: a new batch starts a clean path; only draw while a run is actually replaying
+  const rp = st.replay || {};
+  if (rp.active && !wasReplaying && rp.mode !== 'home') clearTrailSegs();
+  wasReplaying = !!rp.active;
+  const drawing = !rp.active || rp.phase === 'replaying';
+  if (!drawing || !st.ee) penDown = null;   // lift the pen: the next point starts a new stroke
+  else if (!penDown || Math.hypot(st.ee[0] - penDown[0], st.ee[1] - penDown[1], st.ee[2] - penDown[2]) > 0.001) addTrailPoint(st.ee.slice());
+  srcText = modelError ? 'robot model failed to load' : st.joint_src === 'real' ? 'REAL · measured joints'
+          : st.joint_src === 'sim' ? 'SIM · Gazebo joints' : 'no joint data (start a stack)';
+  const el = document.getElementById('robotSrc'); if (el) el.textContent = srcText;
+  const sig = JSON.stringify([st.joints, st.fingers, st.raw, st.filt, rp.active, st.joint_src, st.gripper_present]);
+  if (sig !== lastSig) { lastSig = sig; invalidate(); }
+  if (host) { if (++latTick % 10 === 0) modelCheck(st); updateLatency(st); }
+}
+let latTick = 0;
+// Standard views around the arm's workspace centre; camera.up stays +z (ROS)
+const VIEW_TARGET = new THREE.Vector3(0.15, 0, 0.2), VIEW_DIST = 0.95;
+const VIEWS = {
+  iso:   new THREE.Vector3(1, -1, 0.8).normalize(),
+  front: new THREE.Vector3(1, 0, 0.02).normalize(),     // from +x, facing the robot
+  side:  new THREE.Vector3(0, -1, 0.02).normalize(),    // from the robot's right (-y)
+  top:   new THREE.Vector3(-0.001, 0, 1).normalize(),   // straight down, +x (robot front) pointing up on screen
+};
+let tween = null;
+function setView(name) {
+  const dir = VIEWS[name]; if (!dir) return;
+  tween = { t0: performance.now(), dur: 450, fromPos: camera.position.clone(), fromTgt: controls.target.clone(),
+            toPos: VIEW_TARGET.clone().addScaledVector(dir, VIEW_DIST), toTgt: VIEW_TARGET.clone() };
+  document.querySelectorAll('[data-view3d]').forEach(b => b.classList.toggle('active', b.dataset.view3d === name));
+}
+controls.addEventListener('start', () => {  // manual orbit: preset no longer exact
+  tween = null; document.querySelectorAll('[data-view3d]').forEach(b => b.classList.remove('active'));
+});
+
+function mount(el) {
+  if (!el) return;
+  loadModel(modelVariant || 'gripper');
+  host = el; el.appendChild(renderer.domElement);
+  ro.observe(el); resize();
+}
+function unmount() {
+  if (host) { ro.unobserve(host); renderer.domElement.remove(); host = null; }
+}
+window.robotView = {
+  update, mount, unmount, setView, pong,
+  latency: () => ({ totalMs: lastLat, rttMs, modelErrMm: [...modelErr], variant: modelVariant }),
+  clearTrail: clearTrailSegs,
+  renderCount: () => renderer.info.render.frame,   // debug/verification: frames actually drawn so far
+  trailInfo: () => ({ segments: trailSegs, penDown: !!penDown }),
+  trailPoints: () => Array.from(trailPos.subarray(0, trailSegs * 6)),   // debug: [x0,y0,z0,x1,y1,z1, ...] per segment
+  // debug/verification: world position of a link in the rendered model (m)
+  linkPos(name = 'gripper_base') { const l = robot && robot.links[name]; if (!l) return null;
+    const v = new THREE.Vector3(); l.updateWorldMatrix(true, false); l.getWorldPosition(v); return [v.x, v.y, v.z]; },
+};
+// The page may have laid out the 3D panel before this module loaded
+const pending = document.getElementById('robot3d'); if (pending && !host) mount(pending);
+
+function resize() {
+  if (!host) return;
+  const w = host.clientWidth, h = host.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  invalidate();
+}
+// Render on demand: an idle scene used to be redrawn on every display frame (60 Hz+, 4x antialiasing), which kept a CPU core
+// and ~40% of the GPU busy and heated the laptop. Now it draws only when something moved, at most ~30 fps, plus a 2 fps heartbeat.
+controls.addEventListener('change', invalidate);
+renderer.setAnimationLoop(t => {
+  if (!host || document.hidden) return;   // no panel, or tab in background: skip rendering
+  if (t - lastRender < 33) return;        // at most ~30 fps
+  const dt = Math.min(0.1, (t - tPrev) / 1000); tPrev = t;
+  let moving = !!tween;
+  if (tween) {
+    const u = Math.min(1, (t - tween.t0) / tween.dur), e = u * u * (3 - 2 * u);
+    camera.position.lerpVectors(tween.fromPos, tween.toPos, e);
+    controls.target.lerpVectors(tween.fromTgt, tween.toTgt, e);
+    if (u >= 1) tween = null;
+  }
+  if (robot) {
+    const k = Math.min(1, dt / SMOOTH_TC); // light easing between the 20 Hz state updates
+    for (const n of names) if (n in goal && robot.joints[n]) {
+      cur[n] = n in cur ? cur[n] + (goal[n] - cur[n]) * k : goal[n];
+      robot.joints[n].setJointValue(cur[n]);
+      if (Math.abs(goal[n] - cur[n]) > 1e-4) moving = true;
+    }
+  }
+  const orbiting = controls.update();
+  if (!(moving || orbiting || dirty > 0 || t - lastRender > 500)) return;
+  if (dirty > 0) dirty--;
+  lastRender = t;
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>

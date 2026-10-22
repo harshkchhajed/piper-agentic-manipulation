@@ -1,0 +1,23 @@
+# Parameters for piper_ik_to_controller_position (launched as "piper_ik_to_controller").
+# "/**" applies them whatever the node is named (launch rename or plain `ros2 run`).
+# Values are the ones the node actually ran with before this file was loaded (2026-09-28),
+# except control_rate_hz 30 -> 100 and ik_tolerance 5 mm -> 1 mm (2026-09-29).
+# Numbers may be written as 30 or 30.0 (the node accepts both); ik_iterations must be an integer.
+#
+# Topics (joint_state_topic, joint_command_topic, arm_trajectory_topic) and use_sim_time are set per
+# mode (sim / real) in launch/piper_ik_position.launch.py, not here.
+/**:
+  ros__parameters:
+    # --- Loop ---
+    control_rate_hz: 100.0         # IK + command rate (Hz); each command is a trajectory point >= 50 ms ahead
+
+    # --- Iterative IK (damped Newton-Raphson) ---
+    ik_iterations: 50              # max iterations per control cycle
+    ik_tolerance: 0.001            # converged when position error < 1 mm (and rotation < 0.002 rad)
+    ik_max_step_rad: 0.2           # largest joint change within one iteration
+    singularity_damping: 0.05      # extra damping when manipulability < 0.01 (fixed in code)
+
+    # --- Safety ---
+    max_joint_velocity: 3.0        # rad/s, per joint, applied to every command
+    feedback_timeout_s: 0.5        # no commands if joint feedback is older than this
+    resync_threshold_rad: 0.1      # chain commands from the last command; re-anchor to measured state beyond this

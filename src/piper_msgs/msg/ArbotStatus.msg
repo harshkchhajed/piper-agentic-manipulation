@@ -1,0 +1,26 @@
+std_msgs/Header header
+builtin_interfaces/Time session_start_time
+float64 session_elapsed_seconds
+
+bool arm_homed_on_init
+geometry_msgs/PoseStamped ee_pose_wrt_home
+geometry_msgs/PoseStamped base_pose_wrt_home
+
+float64 base_displacement_from_home
+float64 base_total_distance_travelled
+float64 base_heading_delta
+
+geometry_msgs/PoseStamped arm_ee_pose_local
+float64 arm_extension_ratio
+float64 gripper_aperture
+
+float64[] joint_positions
+float64[] joint_velocities
+float64[] joint_efforts
+float64[] joint_positions_normalized
+string[] joint_limits_status
+
+float64 manipulability
+float64 condition_number
+int32 jacobian_rank
+bool near_singularity

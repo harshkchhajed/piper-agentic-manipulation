@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>piper_agentic</name>
+  <version>0.1.0</version>
+  <description>Agentic pick-and-place for the AgileX PiPER arm: kinematics + DLS IK, guarded joint streaming, touch
+    probing, top-down / slide / side pick-and-place, webcam camera model, synced recording and a fake driver.</description>
+  <maintainer email="harshchhajed302002@gmail.com">Harsh Chhajed</maintainer>
+  <license>MIT</license>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-scipy</exec_depend>
+  <exec_depend>python3-opencv</exec_depend>
+  <exec_depend>ros2bag</exec_depend>
+  <exec_depend>piper</exec_depend>
+
+  <test_depend>python3-pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

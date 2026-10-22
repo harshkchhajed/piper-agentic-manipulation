@@ -1,0 +1,29 @@
+# colcon
+build/
+install/
+log/
+# python
+__pycache__/
+*.pyc
+.pytest_cache/
+# run outputs (recordings, probe logs, stills): kept on disk, not in git
+piper_agentic_logs/
+*.mp4
+*.mkv
+*.db3
+*.mcap
+# dashboard runtime state
+dashboard_config/
+Dataset/
+# agent / coordination state (Claude Code, ruflo, claude-flow, agentdb)
+.claude/
+.claude-flow/
+.swarm/
+.hive-mind/
+*.db
+*.db-wal
+*.db-shm
+*.rvf
+*.rvf.lock
+ruvector.db
+CLAUDE.md

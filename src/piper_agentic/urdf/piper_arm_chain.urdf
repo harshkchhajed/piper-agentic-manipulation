@@ -1,0 +1,59 @@
+<?xml version="1.0"?>
+<robot name="piper_arm_chain">
+  <!-- PiPER arm kinematic chain piper_base_link -> gripper_base, extracted verbatim from the development URDF used by the 2026-10-21 pick-and-place runs. Kinematics only: no visuals, collisions or inertia. -->
+  <link name="piper_base_link" />
+  <link name="link1" />
+  <link name="link2" />
+  <link name="link3" />
+  <link name="link4" />
+  <link name="link5" />
+  <link name="link6" />
+  <link name="gripper_base" />
+  <joint name="joint1" type="revolute">
+    <origin rpy="0 0 0" xyz="0 0 0.123" />
+    <parent link="piper_base_link" />
+    <child link="link1" />
+    <axis xyz="0 0 1" />
+    <limit effort="20.0" lower="-2.618" upper="2.618" velocity="3.141" />
+  </joint>
+  <joint name="joint2" type="revolute">
+    <origin rpy="1.5708 -0.1359 -3.1416" xyz="0 0 0" />
+    <parent link="link1" />
+    <child link="link2" />
+    <axis xyz="0 0 1" />
+    <limit effort="20.0" lower="0" upper="3.14" velocity="3.403" />
+  </joint>
+  <joint name="joint3" type="revolute">
+    <origin rpy="0 0 -1.7939" xyz="0.28503 0 0" />
+    <parent link="link2" />
+    <child link="link3" />
+    <axis xyz="0 0 1" />
+    <limit effort="20.0" lower="-2.967" upper="0" velocity="3.141" />
+  </joint>
+  <joint name="joint4" type="revolute">
+    <origin rpy="1.5708 0 0" xyz="-0.021984 -0.25075 0" />
+    <parent link="link3" />
+    <child link="link4" />
+    <axis xyz="0 0 1" />
+    <limit effort="5.0" lower="-1.745" upper="1.745" velocity="3.927" />
+  </joint>
+  <joint name="joint5" type="revolute">
+    <origin rpy="-1.5708 0 0" xyz="0 0 0" />
+    <parent link="link4" />
+    <child link="link5" />
+    <axis xyz="0 0 1" />
+    <limit effort="5.0" lower="-1.22" upper="1.22" velocity="3.927" />
+  </joint>
+  <joint name="joint6" type="revolute">
+    <origin rpy="1.5708 0 0" xyz="8.8259E-05 -0.091 0" />
+    <parent link="link5" />
+    <child link="link6" />
+    <axis xyz="0 0 1" />
+    <limit effort="5.0" lower="-2.0944" upper="2.0944" velocity="3.927" />
+  </joint>
+  <joint name="joint6_to_gripper_base" type="fixed">
+    <origin rpy="0 0 0" xyz="0 0 0" />
+    <parent link="link6" />
+    <child link="gripper_base" />
+  </joint>
+</robot>
