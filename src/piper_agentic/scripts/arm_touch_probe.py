@@ -29,6 +29,7 @@ from std_msgs.msg import Float32
 from scipy.spatial.transform import Rotation as Rot
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import arm_joint_test_ros as T
+import arm_cli
 import arm_pick_ros as PK
 from piper_agentic import kinematics as S
 
@@ -98,6 +99,7 @@ def descend(n, K, Q, v, eff, rows, tag):
 
 
 def main():
+    arm_cli.strict_args(__doc__, ('--points', '--z-start', '--z-min', '--v', '--ignore-above', '--tilt', '--j5-margin'), ('--dry',), ('--points',))
     fa = lambda k, d: type(d)(sys.argv[sys.argv.index(k) + 1]) if k in sys.argv else d
     pts = [tuple(float(c) for c in p.split(',')) for p in fa('--points', '0.25,-0.15').split(';')]
     z0, zmin, v = fa('--z-start', 0.035), fa('--z-min', -0.04), fa('--v', 0.004)
@@ -113,7 +115,7 @@ def main():
     print(f'{len(pts)} probe points, hover fingertip {z0:+.3f} m, descend to <= {zmin:+.3f} m at {v * 1000:.0f} mm/s')
     if '--dry' in sys.argv:
         print('dry run: plan OK, nothing sent'); return
-    rclpy.init(); n = T.Tester(10, cmd_topic='/joint_states', fb_topic='/joint_states_single'); n.arm_only = True; rc = 0
+    rclpy.init(); arm_cli.sigterm_as_interrupt(); n = T.Tester(10, cmd_topic='/joint_states', fb_topic='/joint_states_single'); n.arm_only = True; rc = 0
     grip = n.create_publisher(Float32, '/gripper_cmd', 10); eff = {}
     n.create_subscription(T.JointState, '/joint_states_single', lambda m: eff.update(e=np.array(m.effort[:6]) if len(m.effort) >= 6 else None), 10)
     stamp = time.strftime('%H%M%S'); out = os.path.join(T.OUTD, f'probe_{stamp}'); rows = []; results = []
@@ -133,7 +135,7 @@ def main():
                     f"pressed {(r['surface'] - r['trigger']) * 1000:.1f} mm)" if r else f'no contact down to {zmin * 1000:+.0f} mm'))
             print(line, flush=True); results.append(line)
         print('probes done: hovering, motors stay enabled')
-    except (T.Abort, KeyboardInterrupt) as e:
+    except (T.Abort, KeyboardInterrupt, Exception) as e:     # any failure: hold the pose (SIGTERM arrives as KeyboardInterrupt)
         rc = 2; print(f'ABORT: {e} -> holding the measured pose, motors stay ENABLED'); n.hold_here()
     finally:
         with open(out + '.csv', 'w', newline='') as fh:

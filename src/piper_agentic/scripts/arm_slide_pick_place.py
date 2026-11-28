@@ -16,6 +16,7 @@ from std_msgs.msg import Float32
 from scipy.spatial.transform import Rotation as Rot
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import arm_joint_test_ros as T
+import arm_cli
 import arm_pick_ros as PK
 from arm_side_pick_place import grab
 from piper_agentic import kinematics as S
@@ -24,6 +25,8 @@ TIP, LAG_TOL = 0.038, math.radians(8)
 
 
 def main():
+    arm_cli.strict_args(__doc__, ('--s', '--g', '--m', '--place', '--tip-z', '--a', '--width', '--yaw', '--j5-margin', '--stills'), ('--dry',),
+                        ('--s', '--g', '--m', '--place', '--tip-z'), stage=('approach', 'go'))
     fa = lambda k, d: type(d)(sys.argv[sys.argv.index(k) + 1]) if k in sys.argv else d
     v3 = lambda k, d: np.array([float(c) for c in fa(k, d).split(',')])
     stage = sys.argv[1] if len(sys.argv) > 1 else ''
@@ -48,7 +51,7 @@ def main():
         return
     os.makedirs(stills, exist_ok=True) if stills else None
     shot = (lambda nm: grab(os.path.join(stills, nm))) if stills else (lambda nm: None)
-    rclpy.init(); n = T.Tester(10, cmd_topic='/joint_states', fb_topic='/joint_states_single'); n.arm_only = True; rc = 0
+    rclpy.init(); arm_cli.sigterm_as_interrupt(); n = T.Tester(10, cmd_topic='/joint_states', fb_topic='/joint_states_single'); n.arm_only = True; rc = 0
     gp = n.create_publisher(Float32, '/gripper_cmd', 10)
     def gripper(w, secs):
         for _ in range(int(secs / 0.05)):
@@ -85,7 +88,7 @@ def main():
             stream('out'); n.pause(0.5); shot('s4_out.jpg'); stream('carry'); stream('set down', guard=True); n.pause(0.5)
             gripper(0.07, 1.5); shot('s5_released.jpg'); stream('up'); n.move(PK.SAFE, 'SAFE', True); n.pause(1.0); shot('s6_done.jpg')
             print('done: holding SAFE, motors stay enabled')
-    except (T.Abort, KeyboardInterrupt) as e:
+    except (T.Abort, KeyboardInterrupt, Exception) as e:     # any failure: hold the pose (SIGTERM arrives as KeyboardInterrupt)
         rc = 2; print(f'ABORT: {e} -> holding the measured pose, motors stay ENABLED'); n.hold_here(); shot('s_abort.jpg')
     finally:
         n.destroy_node(); rclpy.shutdown()

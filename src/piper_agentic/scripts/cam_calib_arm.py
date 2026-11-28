@@ -19,6 +19,7 @@ import rclpy
 from scipy.spatial.transform import Rotation as Rot
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import arm_joint_test_ros as T
+import arm_cli
 import arm_pick_ros as PK
 from piper_agentic import kinematics as S
 
@@ -40,6 +41,7 @@ def grab(n=4):
 
 
 def main():
+    arm_cli.strict_args(__doc__, (), ('--dry', '--tilted'))
     dry = '--dry' in sys.argv; K = S.kin(); R = Rot.from_euler('y', 180, degrees=True).as_matrix()
     plan, prev = [], PK.SAFE
     R30 = Rot.from_euler('y', 150, degrees=True).as_matrix()       # 30 deg from vertical (tips still the lowest point)
@@ -62,7 +64,7 @@ def main():
     if dry:
         return
     out = os.path.join(T.OUTD, f"camcal_{time.strftime('%H%M%S')}"); os.makedirs(out)
-    rclpy.init(); n = T.Tester(10, cmd_topic='/joint_states', fb_topic='/joint_states_single'); n.arm_only = True; rc = 0; rec = []
+    rclpy.init(); arm_cli.sigterm_as_interrupt(); n = T.Tester(10, cmd_topic='/joint_states', fb_topic='/joint_states_single'); n.arm_only = True; rc = 0; rec = []
     try:
         n.spin_for(1.5)
         if n.q is None:
@@ -76,7 +78,7 @@ def main():
             rec.append(dict(k=k, tcp_cmd=p.tolist(), q=qm.tolist(), tcp=pm.tolist(), tip=(pm + Rm @ np.array([0, 0, 0.038])).tolist()))
         n.move(PK.SAFE, 'SAFE', True); n.pause(1.0)
         print(f'calibration frames saved: {out}')
-    except (T.Abort, KeyboardInterrupt, OSError) as e:
+    except (T.Abort, KeyboardInterrupt, Exception) as e:     # any failure: hold the pose (SIGTERM = KeyboardInterrupt)
         rc = 2; print(f'ABORT: {e} -> holding the measured pose, motors stay ENABLED'); n.hold_here()
     finally:
         json.dump(dict(poses=rec, tip_offset=PK.TIP), open(os.path.join(out, 'poses.json'), 'w'), indent=1)

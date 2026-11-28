@@ -21,6 +21,7 @@ from std_msgs.msg import Float32
 from scipy.spatial.transform import Rotation as Rot
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import arm_joint_test_ros as T
+import arm_cli
 from piper_agentic import dls_ik
 from piper_agentic import kinematics as S
 
@@ -86,6 +87,8 @@ def stream(n, K, Q, dt, mat, name):
 
 
 def main():
+    arm_cli.strict_args(__doc__, ('--x', '--y', '--box-h', '--box-w', '--mat-z', '--yaw', '--clear', '--lift'), ('--dry',),
+                        ('--x', '--y', '--box-h', '--box-w', '--mat-z'), stage=('A', 'B', 'C'))
     fa = lambda k, d: type(d)(sys.argv[sys.argv.index(k) + 1]) if k in sys.argv else d
     stage = sys.argv[1] if len(sys.argv) > 1 else ''
     assert stage in ('A', 'B', 'C'), __doc__
@@ -120,7 +123,7 @@ def main():
     print(f'  PRE joints (deg): {np.round(np.degrees(Q_pre[0]), 1)}')
     if dry:
         print('dry run: plan OK, nothing sent'); return
-    rclpy.init(); n = T.Tester(10, cmd_topic='/joint_states', fb_topic='/joint_states_single'); rc = 0
+    rclpy.init(); arm_cli.sigterm_as_interrupt(); n = T.Tester(10, cmd_topic='/joint_states', fb_topic='/joint_states_single'); rc = 0
     n.arm_only = True                      # never let an arm command move the gripper; it has its own topic
     grip = n.create_publisher(Float32, '/gripper_cmd', 10)
     def gripper(width, secs):
@@ -147,7 +150,7 @@ def main():
         else:
             n.move(SAFE, 'SAFE', True); n.pause(1.0); n.move(ZERO, 'ZERO', True); n.pause(1.0)
         print(f'stage {stage} done: holding, motors stay enabled')
-    except (T.Abort, KeyboardInterrupt) as e:
+    except (T.Abort, KeyboardInterrupt, Exception) as e:     # any failure: hold the pose (SIGTERM arrives as KeyboardInterrupt)
         rc = 2; print(f'ABORT: {e} -> holding the measured pose, motors stay ENABLED'); n.hold_here()
     finally:
         n.destroy_node(); rclpy.shutdown()

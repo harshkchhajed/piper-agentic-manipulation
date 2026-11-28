@@ -27,6 +27,7 @@ from std_msgs.msg import Float32
 from scipy.spatial.transform import Rotation as Rot
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import arm_joint_test_ros as T
+import arm_cli
 import arm_pick_ros as PK
 from arm_side_pick_place import grab
 from piper_agentic import kinematics as S
@@ -35,12 +36,18 @@ TIP, LAG_TOL = 0.038, math.radians(8)
 R_DOWN = Rot.from_euler('y', 180, degrees=True).as_matrix()       # fingers close along base y
 
 
+TD_VALUE_FLAGS = ('--x', '--y', '--top', '--mat-z', '--place-x', '--place-y', '--width', '--clear', '--lift', '--via', '--yaw', '--tip-above-mat',
+                  '--j5-margin', '--stills', '--grasp-tip', '--open-w', '--carry-tip', '--lift-tip', '--rel-tip', '--tilt-x', '--a-off')
+TD_REQUIRED = ('--x', '--y', '--top', '--mat-z', '--place-x', '--place-y')
+
+
 def lowest(K, q):
     p, Rm, fr = K.fk(q, with_frames=True)
     return (p + Rm @ [0, 0, TIP])[2], min(f[1][2] for f in fr[1:])
 
 
 def main():
+    arm_cli.strict_args(__doc__, TD_VALUE_FLAGS, ('--dry',), TD_REQUIRED, stage=('hover', 'go'))
     fa = lambda k, d: type(d)(sys.argv[sys.argv.index(k) + 1]) if k in sys.argv else d
     stage = sys.argv[1] if len(sys.argv) > 1 else ''
     assert stage in ('hover', 'go'), __doc__
@@ -84,7 +91,7 @@ def main():
         return
     os.makedirs(stills, exist_ok=True) if stills else None
     shot = (lambda nm: grab(os.path.join(stills, nm))) if stills else (lambda nm: None)
-    rclpy.init(); n = T.Tester(10, cmd_topic='/joint_states', fb_topic='/joint_states_single'); n.arm_only = True; rc = 0
+    rclpy.init(); arm_cli.sigterm_as_interrupt(); n = T.Tester(10, cmd_topic='/joint_states', fb_topic='/joint_states_single'); n.arm_only = True; rc = 0
     gp = n.create_publisher(Float32, '/gripper_cmd', 10)
     def gripper(w, secs):
         for _ in range(int(secs / 0.05)):
@@ -124,7 +131,7 @@ def main():
             stream('set down', guard=True); n.pause(0.5); gripper(0.07, 1.5); shot('t6_released.jpg')
             stream('up'); n.move(PK.SAFE, 'SAFE', True); n.pause(1.0); shot('t7_done.jpg')
             print('pick and place done: holding SAFE, motors stay enabled')
-    except (T.Abort, KeyboardInterrupt) as e:
+    except (T.Abort, KeyboardInterrupt, Exception) as e:     # any failure: hold the pose (SIGTERM arrives as KeyboardInterrupt)
         rc = 2; print(f'ABORT: {e} -> holding the measured pose, motors stay ENABLED'); n.hold_here(); shot('t_abort.jpg')
     finally:
         n.destroy_node(); rclpy.shutdown()

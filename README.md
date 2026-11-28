@@ -213,9 +213,15 @@ Logs, probe CSVs and stills go to `$PIPER_AGENTIC_LOGS` (default `~/piper_agenti
   first.
 - **Every pick, probe and calibration script:**
   - plans and checks the whole motion before moving;
-  - supports `--dry` (the joint test harness `arm_joint_test_ros.py` does not);
+  - supports `--dry` (plan only, no hardware call);
+  - rejects unknown flags (a typo such as `--dryrun` exits with an error instead of moving the arm) and requires the
+    motion coordinates explicitly, unless `--use-lab-defaults` asks for the author's lab values;
   - holds the measured pose when a guard fires;
   - leaves the motors enabled.
+- **Never run `joint_state_publisher`, `joint_state_publisher_gui` or any display/RViz launch in the same ROS domain
+  as the real driver.** The driver listens on `/joint_states` and uses 100 % speed when a `JointState` has no
+  velocity, so such a publisher can make the real arm move at full speed. Use a different `ROS_DOMAIN_ID` for
+  visualisation.
 - **Obstacles:** the planners check clearance from the mat only, not from objects. Route carries (`--via`,
   `--carry-tip`) around anything tall yourself.
 - **Working practice:** move slowly the first time (low speed %), keep people out of the workspace, and test new code

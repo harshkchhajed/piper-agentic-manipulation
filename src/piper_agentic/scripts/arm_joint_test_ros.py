@@ -13,13 +13,15 @@ GUARDS (any trips -> hold the measured pose, stop sending new targets, leave the
   * before moving: all six motors enabled, no arm error / limit flag
   * every move: each joint within TRACK_TOL of its target after the expected move time (+1 s); joints that should not
     move stay within STILL_TOL; no joint leaves its start-target corridor by > CORRIDOR (overshoot, a limp joint falling); targets not within LIMIT_MARGIN of a limit; no error / limit flag; feedback fresh (< 0.5 s)
-Usage: arm_joint_test_ros.py [--speed 10] [--pause 2] [--sweep: steps up to 60 deg] [--steps 6:10,5:10] [--safe 0,0.5,-0.5,0,0,0] [--fb /joint_states_single]  -> ~/piper_agentic_logs/arm_ros_<tag>.csv
+Usage: arm_joint_test_ros.py [--speed 10] [--pause 2] [--sweep: steps up to 60 deg] [--steps 6:10,5:10] [--safe 0,0.5,-0.5,0,0,0] [--fb /joint_states_single] [--dry]  -> ~/piper_agentic_logs/arm_ros_<tag>.csv
 """
 import math, os, sys, time
 import numpy as np
 import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import JointState
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import arm_cli
 
 LIM = np.radians([[-150, 150], [0, 180], [-170, 0], [-100, 100], [-70, 70], [-120, 120]])
 TRACK_TOL, STILL_TOL, LIMIT_MARGIN, CORRIDOR = math.radians(3), math.radians(1.5), math.radians(5), math.radians(1.5)
@@ -133,13 +135,17 @@ def call_enable(node, on):
 
 
 def main():
+    arm_cli.strict_args(__doc__, ('--speed', '--pause', '--steps', '--safe', '--fb'), ('--sweep', '--dry'))
     fa = lambda k, d: type(d)(sys.argv[sys.argv.index(k) + 1]) if k in sys.argv else d
     speed = fa('--speed', 10); assert 1 <= speed <= 30, 'speed 1..30 %'
     steps = [(int(a), float(b)) for a, b in (s.split(':') for s in fa('--steps', '6:10,5:10').split(','))]
     cap = 60 if '--sweep' in sys.argv else 15                            # --sweep: wrist range check (user 10-20)
     assert all(j in (4, 5, 6) and abs(d) <= cap for j, d in steps), f'steps: wrist joints 4-6 only, |deg| <= {cap}'
     safe = np.array([float(v) for v in fa('--safe', '0,0.5,-0.5,0,0,0').split(',')]); pause = fa('--pause', 2.0)
-    fb = fa('--fb', '/joint_states_single'); rclpy.init(); n = Tester(speed, fb_topic=fb); rc = 0; zero = np.zeros(6)
+    fb = fa('--fb', '/joint_states_single')
+    if '--dry' in sys.argv:
+        print(f'dry run: SAFE {safe}, steps {steps} (deg), pause {pause} s, ZERO; nothing sent'); return
+    rclpy.init(); arm_cli.sigterm_as_interrupt(); n = Tester(speed, fb_topic=fb); rc = 0; zero = np.zeros(6)
     try:
         n.spin_for(1.5)
         if n.q is None:
@@ -154,7 +160,7 @@ def main():
             n.get_logger().info(f'j{j}: out {t_up:.2f} s, back {t_bk:.2f} s')
         n.move(zero, 'ZERO', True); n.pause(pause)
         n.get_logger().info('done: holding the zero pose, motors stay enabled (user 10-20: do not disable)')
-    except (Abort, KeyboardInterrupt) as e:
+    except (Abort, KeyboardInterrupt, Exception) as e:     # any failure: hold the pose (SIGTERM arrives as KeyboardInterrupt)
         rc = 2; n.get_logger().error(f'ABORT: {e} -> holding the measured pose, motors stay ENABLED'); n.hold_here()
     finally:
         os.makedirs(OUTD, exist_ok=True); fn = os.path.join(OUTD, f"arm_ros_s{speed}_{time.strftime('%H%M%S')}.csv")
