@@ -1,4 +1,4 @@
-# PiPER Agentic Pick-and-Place
+# Agentic AI Pick-and-Place on a PiPER arm
 
 An AI agent (Claude Opus 5.5 in Claude Code) finds objects and picks and places them with an AgileX PiPER 6-DoF arm.
 It is directed in plain English, and its only external sensor is one uncalibrated webcam: no depth camera, no markers,
@@ -18,7 +18,7 @@ The Cake Lab, Worcester Polytechnic Institute (WPI). It contains everything used
 ## Results
 
 Every task was run on the real arm, with the agent given only the operator's words. All results below, including the
-failures, come from the recorded runs; no hardware damage occurred in any of them.
+failures, come from the recorded runs; no hardware damage occurred in any of them (26 grasp attempts in total).
 
 | Date | Task (operator's words, short) | Result | Time | Grasps OK / tried |
 |---|---|---|---|---|
