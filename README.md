@@ -53,7 +53,7 @@ failures, come from the recorded runs; no hardware damage occurred in any of the
 
 ```
  operator ──plain English──▶ Claude Code agent ──▶ plan checks ──▶ ROS 2 stack (this workspace) ──▶ PiPER arm
-   ▲  sets rules, approves       │ writes/runs the       IK, joint margins,  piper driver (CAN), 200 Hz
+   ▲  sets rules, can stop       │ writes/runs the       IK, joint margins,  piper driver (CAN), 200 Hz
    │                             │ piper_agentic tools   mat clearance       feedback, gripper
    │                             ▼
    │               live webcam (MJPEG) ◀── the agent's only eyes
@@ -247,13 +247,13 @@ The agent ran in Claude Code with access to this workspace, a shell and the webc
 
 **The operator:**
 - sets the task and the rules (no ground truth, time limits, safety rules);
-- approves motion plans;
+- can stop the arm;
 - judges the reasoning.
 
 **The agent:**
 - reads [docs/PICK_PLAYBOOK.md](docs/PICK_PLAYBOOK.md) first, including the operator rules in its section 5;
 - localises objects with the camera and touch probing;
-- runs the `piper_agentic` tools: dry run first, then the staged motion, with a camera check at hover.
+- plans and runs each arm motion with the `piper_agentic` tools, inside software guards: dry run first, then the staged motion, with a camera check at hover.
 
 The mission logs give the conversation, timestamps and failures of the 10-21 runs.
 
